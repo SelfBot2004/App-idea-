@@ -51,7 +51,7 @@ function lounge(){
  paving(10,true)
  block(0,0,-6.65,18,10,1.26,wall)
  for(let s of [-1,1]){
-  windowBay(s*5.7,col)
+  featureWall(s*5.7,col)
   block(8.62*s,0,0,.46,8,14,wall)
   for(let j=-5;j<=5;j+=2){
    block(8.32*s,0,j,.24,6,.22,navy)
@@ -71,11 +71,7 @@ function lounge(){
  rect(0,3.05,-5.47,6.17,.04,col)
  label(0,3.62,-5.42,name.toUpperCase(),col,.55,5.6,'900')
  for(let s of [-1,1])rect(s*3,3.29,-5.45,.062,.58,brass)
- tile(0,.012,0,7.54,6.94,'#252242')
- tile(0,.015,0,7.39,6.79,brass)
- tile(0,.018,0,7.3,6.7,wall)
- rim(0,.024,.26,2.22,.041,brass)
- rim(0,.025,.26,2.04,.022,cream)
+ venueFloor(wall);details()
  tile(0,.03,5.12,3.44,.91,navy)
  tile(0,.035,4.73,3.36,.065,col)
  if(area===3){
@@ -146,5 +142,5 @@ function lounge(){
   }
  }
 }
-function architecture(){if(area<0)hall();else lounge()}
+function architecture(){if(area===7)carriage();else if(area<0)hall();else lounge()}
 

@@ -42,10 +42,10 @@ section canvas{display:block;margin:0 auto 8px;image-rendering:pixelated}
 <header><strong><b>NIGHTSHIFT</b><span id="where">Central</span><span id="clock"></span></strong>
 <div><button onclick="mapMenu()">Map</button><button onclick="eventsMenu()">What's on</button><button onclick="library()">Games</button><button onclick="apps()">Apps</button></div></header>
 <footer><div id="stick" aria-label="Walk"><div id="nub"></div></div>
-<div><button id="leave" hidden onclick="travel(-1)">Exit</button><button id="enter" class="go"></button></div></footer>
+<div><button id="leave" hidden onclick="journey?arrive():travel(-1)">Exit</button><button id="enter" class="go"></button></div></footer>
 <div id="toast" hidden></div>
 <dialog><button id="close" onclick="back()" aria-label="Close">×</button><section></section></dialog>
 <script src="scripts.js"></script><script src="render.js"></script><script src="station.js"></script>
-<script src="interiors.js"></script><script src="hub.js"></script><script src="travel.js"></script>
-<script src="life.js"></script><script src="events.js"></script><script src="play.js"></script>
+<script src="decor.js"></script><script src="interiors.js"></script><script src="hub.js"></script><script src="travel.js"></script>
+<script src="life.js"></script><script src="events.js"></script><script src="rail.js"></script><script src="play.js"></script>
 </body></html>

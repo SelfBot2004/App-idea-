@@ -29,7 +29,12 @@ function point(x,z,name,action,col=ice,reach=1.4,sign=1.5){
 function layout(){
  points=[];walls=[]
  bounds=area<0?[-28,28,-3.35,6.25]:[-7.7,7.7,-4.75,5.5]
- if(area<0){
+ if(area===7){
+  bounds=[-7.4,7.4,-1.4,2.89]
+  point(0,2.64,'Arrive',arrive,cream,.96,.21)
+  point(-4,.32,'Timetable',eventsMenu,ice,1,.4)
+  point(4,.32,'Night book',journal,ice,1,.4)
+ }else if(area<0){
   places.forEach((p,i)=>point(p.x,-3.12,p.name,()=>travel(i),p.col,1.55,3.4))
   for(let a=-28;a<=28;a+=8){
    wall(a,-1.61,[-4,12,-20,28].includes(a)?1.84:.5,[-4,12,-20,28].includes(a)?1.84:.5)
@@ -37,7 +42,7 @@ function layout(){
    if(a%16===4||a===-12)wall(a+1.8,4.94,.83,.83)
   }
   for(let a of [-24,-8,8,24])wall(a,5.58,.5,.5)
-  for(let a of [-16,0,16])point(a,4.96,'Express',mapMenu,ice,1.25,.52)
+  for(let a of [-16,0,16])point(a,4.96,'Express',departureBoard,ice,1.25,.52)
   for(let s of [-1,1])wall(8+s*2.58,-3.97,1.25,.9)
  }else{
   point(0,5.08,'Central',()=>travel(-1),cream,1.4,.55)
@@ -74,7 +79,7 @@ function layout(){
   }else if(area===1){
    wall(0,-2.15,2.95,2.93)
    points[1].z=.13
-   for(let s of [-1,1]){wall(5*s,-4,3.61,1.04);wall(5.5*s,1.5,2.22,.7)}
+   for(let s of [-1,1]){wall(5.4*s,-3.88,4.5,1.52);wall(5.5*s,1.5,2.22,.7)}
   }else{
    wall(0,-2.43,5.8,1.16)
    for(let s of [-1,1]){wall(5*s,1.12,2.34,.7);wall(5.5*s,-4,1.25,.95)}
@@ -125,7 +130,7 @@ function walkTo(p,activate=true){
 }
 function travel(next,arrival=null){
  if(dlg.open)back()
- let old=area;area=next;halt();release()
+ let old=area;journey=null;$('#leave').textContent='Exit';area=next;halt();release()
  player={x:area<0?(arrival??places[old]?.x??0):0,z:area<0?-2.14:3.36}
  heading=area<0?0:pi
  layout();bake();camera(1);populate()

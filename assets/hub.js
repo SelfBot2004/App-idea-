@@ -1,6 +1,6 @@
 'use strict'
 const $=s=>document.querySelector(s),dlg=$('dialog'),body=$('section'),native=window.Station
-let portraits={},stage=null,c,active=null,playing=null,token=0,pageIndex=0
+let lastRadio=null,portraits={},stage=null,c,active=null,playing=null,token=0,pageIndex=0
 const mint='#83ffda',warm='#ffca79',pink='#ff829f',ink='#10112b',colors=[mint,warm,pink,'#caa6ff','#87c6ff','#fc885c']
 function box(a,b,w,h,f){c.fillStyle=f;c.fillRect(Math.round(a),Math.round(b),w,h)}
 function txt(s,a,b,f,n=9){c.textAlign='center';c.fillStyle=f;c.font='bold '+n+'px monospace';c.fillText(s,Math.round(a),Math.round(b))}
@@ -40,10 +40,10 @@ function meeting(){
  c=old
 }
 function stop(){
- stage=null
+ stage=null;lastRadio=null
  token++;clearTimeout(active);if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
 }
-function back(){if(dlg.open){stop();dlg.close();body.replaceChildren()}else if(area>=0)travel(-1)}
+function back(){if(dlg.open){stop();dlg.close();body.replaceChildren()}else if(target||paths.length)halt();else if(journey)arrive();else if(area>=0)travel(-1)}
 dlg.oncancel=e=>{e.preventDefault();back()}
 function add(tag,s,root=body){let e=document.createElement(tag);e.textContent=s;root.append(e);return e}
 function btn(s,fn){let e=add('button',s);e.onclick=fn;return e}
@@ -102,12 +102,12 @@ function eventsMenu(){
 }
 function join(room){
  let s=slot(room)
- line(s.key,s.index,room)
+ line(s.key,s.index,room,s.wait)
 }
-function line(key,i,room=null){
+function line(key,i,room=null,remaining=0){
  const live=room!==null,list=scripts[key],id=key+'-'+i,raw=list[i]
  if(!save.seen.includes(key)){save.seen.push(key);persist()}
- panel(live?titles[room]:'After hours')
+ panel(live?titles[room]:'After hours');lastRadio=room
  let surface=add('canvas','');surface.width=206;surface.height=60
  surface.style.cssText='position:static;width:100%;height:min(20vh,132px);object-fit:contain'
  stage=[surface,+raw[0],[...new Set(list.map(v=>+v[0]))]]
@@ -115,10 +115,11 @@ function line(key,i,room=null){
  let current=token
  add('b',cast[+raw[0]].toUpperCase()+'  /  '+(live?'LIVE':'TAKE '+(i+1)+' OF '+list.length))
  add('p',raw.slice(1)).id='speech'
- let status=add('small',id+' · CAPTIONS')
+ let status=add('small',(sceneNames[key]||'Advice')+' · CAPTIONS')
+ add('br','')
  if(live){
  btn('From the start',()=>line(key,0));btn('Ask the group',ask)
- active=setTimeout(()=>join(room),slot(room).wait+15)
+ active=setTimeout(()=>join(room),remaining+15)
  }else{
  if(i)btn('Previous',()=>line(key,i-1))
  if(i+1<list.length)btn('Next →',()=>line(key,i+1)).className='go'
@@ -129,11 +130,16 @@ function line(key,i,room=null){
  if(db){
  let r=db.transaction('clips').objectStore('clips').get(id)
  r.onsuccess=()=>{
- if(!r.result||current!==token)return
+ if(!r.result||current!==token||document.hidden)return
  playing=new Audio(URL.createObjectURL(r.result))
  status.textContent=id+' · ORIGINAL CLIP'
+ if(live)playing.onloadedmetadata=()=>{
+  if(current!==token||!playing)return
+  const offset=(room===0?8:5.5)-remaining/1000
+  if(offset>0&&offset<playing.duration)playing.currentTime=offset
+ }
  playing.play().catch(()=>{if(current===token)status.textContent=id+' · TAP REPLAY'})
- btn('Replay',()=>{playing.currentTime=0;playing.play()})
+ btn('Replay',()=>{playing.currentTime=0;playing.play().catch(()=>status.textContent='Unable to play clip')})
  }
  }
 }

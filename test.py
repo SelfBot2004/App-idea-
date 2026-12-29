@@ -16,7 +16,18 @@ with sync_playwright() as p:
         page.screenshot(path='out/'+name+'.png')
         assert page.evaluate('gl.getError()')==0
     snap('central')
-    page.evaluate('walkTo(points[3])')
+    page.evaluate('walkTo(points[6])')
+    page.tap('#enter')
+    page.wait_for_function('!target && !paths.length')
+    page.evaluate('travel(-1,0)')
+    page.evaluate('board(16)')
+    page.wait_for_function('area===7 && journey')
+    snap('express')
+    page.tap('#leave')
+    assert page.evaluate('area===-1 && player.x===16 && !journey')
+    page.evaluate('travel(-1,0)')
+    page.wait_for_timeout(200)
+    page.touchscreen.tap(460,124)
     page.wait_for_function('area===3 && !target')
     snap('circle')
     page.evaluate('walkTo(points[1])')
@@ -52,6 +63,21 @@ with sync_playwright() as p:
         page.tap('#close')
     page.reload()
     page.wait_for_function('save.quests===5 && save.visits.length===7')
+    # Native analogue for checking cabinet ids, paging and launcher delegation.
+    page.add_init_script('''window.Station={
+      titles:()=>JSON.stringify(Object.fromEntries(Array.from({length:19},(_,i)=>['rom'+i,'Cart '+String(i).padStart(2,'0')]))),
+      play:id=>window.opened=id,apps:()=>JSON.stringify({'demo.app':'Mock app'}),
+      launch:id=>window.launched=id
+    }''')
+    page.reload()
+    page.get_by_text('Games',exact=True).tap()
+    page.get_by_text('Locate 17',exact=True).tap()
+    page.get_by_text('Open with…').tap()
+    assert page.evaluate("opened==='rom16' && pageIndex===2")
+    page.tap('#close')
+    page.get_by_text('Apps',exact=True).tap()
+    page.get_by_text('Mock app',exact=True).tap()
+    assert page.evaluate("launched==='demo.app'")
     assert not errors,errors
     browser.close()
 

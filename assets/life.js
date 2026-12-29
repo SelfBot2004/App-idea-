@@ -82,6 +82,7 @@ function populate(){
    [[0,0,-2.46],[1,-2.03,-2.22],[2,2.03,-2.22]],
    [[10,-2.32,-.85]],[[8,1.33,-3.77]],[]
   ]
+  if(area===7){place(11,-2.9,-1.9);place(7,2.9,-1.9);return}
   for(let a of seats[area])place(...a)
  }
 }
@@ -134,7 +135,8 @@ function robot(x,z,i,angle,step,walk){
  shiftX=shiftZ=0
 }
 function movingParts(){
- if(area<0)tram()
+ shimmer()
+ if(area<0)tram();else if(area===7)movingRail()
  if(area===5)for(let j=0;j<33;j++)rect(-2.56+j*.16,1.63,-5.91,.082,.25+.72*Math.abs(sin(j*.58+t*2.7)),j%4===0?rose:ice)
  if(area===1)for(let j=0;j<20;j++){
   let u=(t*.68+j*.17)%1

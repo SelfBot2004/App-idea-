@@ -61,7 +61,7 @@ function chatter(){
  }
  const h=(lines.length+1)*font*1.32+font*.72
  const x=limit(u,width*.02+w/2,width*.98-w/2)
- const y=Math.max(height*.16,v-k*1.85-h)
+ const y=Math.max(57*ratio,height*.14)
  pen.fillStyle='#111328f0';pen.beginPath();pen.roundRect(x-w/2,y,w,h,font*.6);pen.fill()
  pen.textAlign='left';pen.textBaseline='middle'
  pen.fillStyle=a.col;pen.fillText(cast[a.i]+'  ·  LIVE',x-w*.5+font,y+font*1.02)
@@ -71,7 +71,7 @@ function chatter(){
 }
 function paintMarkers(){
  hits=[]
- let lastEdge=-1
+ 
  const ordered=points.slice().sort((a,b)=>a.x-b.x)
  for(let p of ordered){
   const [u,v,k]=projectFloor(p.x,p.z)
@@ -80,9 +80,20 @@ function paintMarkers(){
   if(door&&gl){
    let top=project(p.x,3.96,-4.27)[1]
    hits.push([u-k*3.14,top,u+k*3.14,v,p])
-   if(active)badge(u,Math.min(v+.31*k,height*.79),'▼',p.col,true)
+   if(active){pen.fillStyle=p.col;pen.fillRect(u-k*.76,top-2*ratio,k*1.52,2*ratio)}
   }else{
-   const y=gl?project(p.x,p.sign,p.z)[1]:v-.65*k
+   let y=gl?project(p.x,p.sign,p.z)[1]:v-.65*k
+   if(gl&&area>=0&&p.sign<2.25)y=v+k*.39
+   if(area>=0&&area<7&&p===points[0])continue
+   if(area>=0&&area!==7&&p===points[1]&&gl){
+    const off=limit(width*.107,k*2.4,k*3.3)
+    const tagX=u+(player.x>0?-off:off)
+    if(Math.abs(player.x-p.x)<1.2&&dist(player,p)>1.1){
+     let r=badge(tagX,v+k*.18,p.name,p.col,active)
+     hits.push([...r,p],[u-k*.52,v-k*.45,u+k*.52,v+k*.45,p]);continue
+    }
+   }
+   if(gl&&area>=0&&dist(player,p)<.88&&!target&&p.name!=='Central')continue
    let text=p.name
    if(area===4&&p.sign>2.25)text=String(roms.findIndex(a=>a[1]===p.name)+1)
    if(!active&&Math.abs(p.x-player.x)>6.7&&!door)continue
@@ -94,7 +105,7 @@ function paintMarkers(){
   let [u,v,k]=projectFloor(a.x,a.z)
   if(u<0||u>width)continue
   hits.push([u-.48*k,v-1.61*k,u+.48*k,v+.06*k,a])
-  if(near===a||target===a)badge(u,v-1.97*k,a.name,a.col,true)
+  if((near===a||target===a)&&dist(a,player)>.65)badge(u,v-1.97*k,a.name,a.col,true)
  }
  const [u,v,k]=projectFloor(player.x,player.z)
  pen.fillStyle=ice;pen.beginPath();pen.moveTo(u-5*ratio,v-1.98*k);pen.lineTo(u+5*ratio,v-1.98*k);pen.lineTo(u,v-1.98*k+6*ratio);pen.fill()
@@ -106,7 +117,7 @@ function choose(){
   let d=dist(player,p)
   if(d<=p.reach&&d<distance){near=p;distance=d}
  }
- if(!near)near=area<0?points[limit(Math.round(player.x/8)+3,0,6)]:points[1]
+ if(!near)near=area===7?points[0]:area<0?points[limit(Math.round(player.x/8)+3,0,6)]:points[1]
 }
 function use(){
  if(dlg.open)return
@@ -141,7 +152,10 @@ function release(){stick=[0,0];$('#nub').style.transform='';keys.clear()}
 joystick.onlostpointercapture=release
 window.onblur=release
 document.addEventListener?.('visibilitychange',()=>{
- if(document.hidden){release();if(playing)playing.pause()}
+ if(document.hidden){
+  release();if(playing)playing.pause()
+  if(lastRadio!==null)clearTimeout(active)
+ }else if(lastRadio!==null&&dlg.open)join(lastRadio)
 })
 window.onresize=size
 window.onkeydown=e=>{
@@ -156,7 +170,7 @@ function control(dt){
  const pad=navigator.getGamepads?.()?.find?.(p=>p&&p.connected)
  const held=i=>!!pad?.buttons[i]?.pressed
  const edge=i=>held(i)&&!prior[i]
- if(edge(1))back()
+ if(edge(1)){if(target||paths.length)halt();else back()}
  else if(edge(3))mapMenu()
  else if(dlg.open){
   const items=[...dlg.querySelectorAll('button:not(:disabled),input,summary')]
@@ -177,8 +191,16 @@ function tick(ms){
  let dt=Math.min(.05,(ms-frameTime)/1000);frameTime=ms;t=ms/1000
  control(dt)
  if(dlg.open){if(stage)meeting();return}
+ if(journey&&Date.now()-journey.start>=journey.duration)arrive()
  commute(Date.now()/1000);camera(1-Math.exp(-dt*8));choose()
  render();paintMarkers();chatter()
+ if(area>=0&&area<7){
+  let [a,b,k]=projectFloor(0,5.08)
+  if(b<height*.94&&dist(player,points[0])>1.12){
+   const rect=badge(a,b,'Central',cream,false)
+   hits.unshift([...rect,points[0]])
+  }
+ }
  if(ms-buttonTime>115){
   $('#clock').textContent=new Date().toTimeString().slice(0,5)
   $('#enter').textContent=target?'Stop':(near.i!==undefined?'Talk · ':'')+near.name.slice(0,24)
