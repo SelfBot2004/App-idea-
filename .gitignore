@@ -1,0 +1,8 @@
+out/
+*.apk
+*.jks
+*.keystore
+*.rom
+*.gba
+*.nes
+*.sav
