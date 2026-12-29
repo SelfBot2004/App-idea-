@@ -67,7 +67,19 @@ function rgb(col){
  return colourCache.get(col)
 }
 let vertices=[],labels=[],lights=[],fixedScene,shiftX=0,shiftZ=0
+// Reuse one typed buffer for moving geometry. Static rooms are baked on entry.
+let stream=new Float32Array(65536),streamSize=0,streaming=false
 function vertex(a,col,light){
+ if(streaming){
+  if(streamSize+6>stream.length){
+   const bigger=new Float32Array(stream.length*2)
+   bigger.set(stream);stream=bigger
+  }
+  const v=rgb(col)
+  stream[streamSize++]=a[0]+shiftX;stream[streamSize++]=a[1];stream[streamSize++]=a[2]+shiftZ
+  stream[streamSize++]=v[0]*light;stream[streamSize++]=v[1]*light;stream[streamSize++]=v[2]*light
+  return
+ }
  const v=rgb(col)
  vertices.push(a[0]+shiftX,a[1],a[2]+shiftZ,v[0]*light,v[1]*light,v[2]*light)
 }
@@ -157,13 +169,13 @@ function overlay(data){
 function render(){
  pen.clearRect(0,0,width,height)
  if(!gl){planFallback();return}
- resetMesh();movingParts()
+ resetMesh();streamSize=0;streaming=true;movingParts();streaming=false
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
  const k=view
  gl.uniform3f(uniforms.eye,k.x,k.height,k.z+k.back)
  gl.uniform4f(uniforms.lens,cos(k.tilt),sin(k.tilt),2*k.lens*height/width,2*k.lens)
  drawBuffer(staticBuffer,fixedScene.data,false)
- drawBuffer(movingBuffer,new Float32Array(vertices),true)
+ drawBuffer(movingBuffer,stream.subarray(0,streamSize),true)
  overlay(fixedScene);overlay({labels,lights})
  drawSprites()
 }

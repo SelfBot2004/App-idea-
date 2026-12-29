@@ -1,12 +1,12 @@
 'use strict'
 const places=[
  {name:'Departures',col:sky,action:'Open apps',use:apps},
- {name:'Winter Garden',col:ice,action:'Collect petals',use:garden},
+ {name:'Winter Garden',col:ice,action:'Collect petals',use:()=>garden()},
  {name:'Moon Café',col:cream,action:'Join the table',use:()=>join(1)},
  {name:'Bad Company',col:rose,action:'Join the circle',use:()=>join(0)},
  {name:'Game Vault',col:ice,action:'Link a ROM',use:library},
  {name:'Sound Booth',col:violet,action:'Import recordings',use:booth},
- {name:'Flat 07',col:sky,action:'Open journal',use:journal}
+ {name:'Flat 07',col:sky,action:'Open journal',use:()=>journal()}
 ].map((p,i)=>({...p,x:(i-3)*8}))
 let area=-1,player={x:0,z:2.1},paths=[],target=null,heading=0,stride=0,speed=0,t=0,near=null
 let points=[],walls=[],bounds,nav,actors=[],notifications=[],roms=[]
@@ -125,7 +125,7 @@ function walkTo(p,activate=true){
 }
 function travel(next,arrival=null){
  if(dlg.open)back()
- let old=area;area=next;halt()
+ let old=area;area=next;halt();release()
  player={x:area<0?(arrival??places[old]?.x??0):0,z:area<0?-2.14:3.36}
  heading=area<0?0:pi
  layout();bake();camera(1);populate()

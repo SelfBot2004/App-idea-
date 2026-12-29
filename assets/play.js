@@ -45,6 +45,30 @@ function badge(u,v,str,col,selected){
  pen.fillStyle=selected?navy:col;pen.fillText(str,u,v,w-font)
  return [u-w*.5,v-h*.5,u+w*.5,v+h*.5]
 }
+function chatter(){
+ if(area!==3&&area!==2)return
+ const s=slot(area===3?0:1),raw=scripts[s.key][s.index]
+ const a=actors.find(p=>p.i===+raw[0])
+ if(!a||dist(a,player)>6.2)return
+ const [u,v,k]=projectFloor(a.x,a.z)
+ if(u<0||u>width||v<height*.27||v>height)return
+ const font=Math.max(11*ratio,height*.028),w=Math.min(width*.45,font*31)
+ pen.font='600 '+font+'px sans-serif'
+ const lines=['']
+ for(const word of raw.slice(1).split(' ')){
+  if(pen.measureText(lines.at(-1)+word).width>w-font*2)lines.push('')
+  lines[lines.length-1]+=word+' '
+ }
+ const h=(lines.length+1)*font*1.32+font*.72
+ const x=limit(u,width*.02+w/2,width*.98-w/2)
+ const y=Math.max(height*.16,v-k*1.85-h)
+ pen.fillStyle='#111328f0';pen.beginPath();pen.roundRect(x-w/2,y,w,h,font*.6);pen.fill()
+ pen.textAlign='left';pen.textBaseline='middle'
+ pen.fillStyle=a.col;pen.fillText(cast[a.i]+'  ·  LIVE',x-w*.5+font,y+font*1.02)
+ pen.fillStyle='#fff7df'
+ lines.forEach((l,i)=>pen.fillText(l,x-w*.5+font,y+font*(2.32+i*1.32)))
+ hits.push([x-w/2,y,x+w/2,y+h,{i:a.i,action:()=>join(area===3?0:1),broadcast:true}])
+}
 function paintMarkers(){
  hits=[]
  let lastEdge=-1
@@ -97,7 +121,7 @@ glass.onpointerdown=e=>{
  for(let j=hits.length-1;j>=0;j--){
   let [l,b,r,f,p]=hits[j]
   if(u>=l&&u<=r&&v>=b&&v<=f){
-   if(p.i!==undefined&&area<0){halt();p.action()}
+   if(p.broadcast||(p.i!==undefined&&area<0)){halt();p.action()}
    else walkTo(p)
    return
   }
@@ -116,6 +140,9 @@ joystick.onpointermove=e=>{if(joystick.hasPointerCapture(e.pointerId))steer(e)}
 function release(){stick=[0,0];$('#nub').style.transform='';keys.clear()}
 joystick.onlostpointercapture=release
 window.onblur=release
+document.addEventListener?.('visibilitychange',()=>{
+ if(document.hidden){release();if(playing)playing.pause()}
+})
 window.onresize=size
 window.onkeydown=e=>{
  if(dlg.open||e.repeat)return
@@ -151,7 +178,7 @@ function tick(ms){
  control(dt)
  if(dlg.open){if(stage)meeting();return}
  commute(Date.now()/1000);camera(1-Math.exp(-dt*8));choose()
- render();paintMarkers()
+ render();paintMarkers();chatter()
  if(ms-buttonTime>115){
   $('#clock').textContent=new Date().toTimeString().slice(0,5)
   $('#enter').textContent=target?'Stop':(near.i!==undefined?'Talk · ':'')+near.name.slice(0,24)

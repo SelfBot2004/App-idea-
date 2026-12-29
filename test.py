@@ -7,7 +7,7 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={'width':920,'height':414},has_touch=True)
     page.set_default_timeout(9000)
     errors=[]
-    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('pageerror',lambda e:(print(e.stack,flush=True),errors.append(str(e))))
     page.goto(Path('assets/index.html').resolve().as_uri())
     page.wait_for_function('typeof fixedScene!=="undefined" && fixedScene && hits.length>0')
     assert page.evaluate('!!gl')
