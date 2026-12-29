@@ -1,5 +1,6 @@
 'use strict'
-const $=s=>document.querySelector(s),cv=$('canvas'),c=cv.getContext('2d'),dlg=$('dialog'),body=$('section'),native=window.Station
+const $=s=>document.querySelector(s),cv=$('canvas'),dlg=$('dialog'),body=$('section'),native=window.Station
+let c=cv.getContext("2d"),portraits={},stage=null
 let W,H=300,x=460,y=244,goal=x,gy=y,cam=0,held=0,last=0,t=0,auto=null,active=null,playing=null,token=0
 const mint='#83ffda',warm='#ffca79',pink='#ff829f',ink='#10112b',colors=[mint,warm,pink,'#caa6ff','#87c6ff','#fc885c']
 function resize(){W=Math.round(innerWidth/innerHeight*H);cv.width=W;cv.height=H;c.imageSmoothingEnabled=false}
@@ -35,6 +36,11 @@ onkeydown=e=>{
 onkeyup=()=>held=0;onblur=()=>held=0
 function actor(u,v,i,walking){
  let f=i<0?'#fbfbff':colors[i],bob=walking?Math.floor(Math.sin(t*15)*1.5):Math.round(Math.sin(t*3+i)*.6)
+ if(portraits[i]){
+  box(u-11,v-2,22,4,'#10112ba0')
+  c.drawImage(portraits[i],Math.round(u)-20,Math.round(v)-40+bob,40,40)
+  return
+ }
  box(u-10,v-2,21,4,'#10112ba0')
  for(let s of [-1,1])box(u+s*4-2,v-7,5,7+(walking?s*bob:0),ink)
  v+=bob
@@ -98,10 +104,29 @@ function tick(ms){
  $('#hint').hidden=t>9
  $('#clock').textContent=new Date().toTimeString().slice(0,5)
  }
+ if(stage)meeting()
  pressed=down;requestAnimationFrame(tick)
 }
 requestAnimationFrame(tick)
+function meeting(){
+ let [surface,speaker,group]=stage,old=c
+ c=surface.getContext("2d");c.imageSmoothingEnabled=false
+ box(0,0,206,60,'#30274b');box(0,39,206,21,'#514164')
+ for(let u=4;u<205;u+=12)box(u,0,2,38,'#473557')
+ group.forEach((member,j)=>{
+  let u=103+(j-(group.length-1)/2)*55
+  let lit=member===speaker
+  box(u-18,2,36,2,lit?colors[member]:'#655468')
+  if(lit)box(u-17,4,34,48,colors[member]+'25')
+  box(u-13,30,26,22,ink)
+  actor(u,53,member,false)
+  if(lit)txt('▼',u,11,colors[member],7)
+ })
+ box(18,51,170,9,ink);box(18,51,170,2,warm)
+ c=old
+}
 function stop(){
+ stage=null
  token++;clearTimeout(active);if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
 }
 function back(){stop();dlg.close()}
@@ -156,6 +181,10 @@ function join(room){
 function line(key,i,room=null){
  const live=room!==null,list=scripts[key],id=key+'-'+i,raw=list[i]
  panel(live?titles[room]:'After hours')
+ let surface=add('canvas','');surface.width=206;surface.height=60
+ surface.style.cssText='position:static;width:100%;height:min(24vh,145px);object-fit:contain'
+ stage=[surface,+raw[0],room===1||['tea','quiz'].includes(key)?[3,4]:[0,1,2]]
+ meeting()
  let current=token
  add('b',cast[+raw[0]].toUpperCase()+'  /  '+(live?'LIVE':'TAKE '+(i+1)+' OF '+list.length))
  add('p',raw.slice(1)).id='speech'
@@ -193,21 +222,35 @@ function ask(){
 let db
 const req=indexedDB.open('nightshift',1)
 req.onupgradeneeded=()=>req.result.createObjectStore('clips')
-req.onsuccess=()=>db=req.result
+function loadArt(){
+ cast.forEach((name,i)=>{
+ let r=db.transaction('clips').objectStore('clips').get(name)
+ r.onsuccess=()=>{if(r.result){
+ let pic=new Image(),url=URL.createObjectURL(r.result)
+ pic.onload=()=>{portraits[i]=pic;URL.revokeObjectURL(url)}
+ pic.onerror=()=>URL.revokeObjectURL(url)
+ pic.src=url
+ }}
+ })
+}
+req.onsuccess=()=>{db=req.result;loadArt()}
 function booth(){
  panel('Sound booth')
  add('p','Import your original recordings by line ID, e.g. chairs-0.ogg. Missing lines use captions. Live slots last 8s at the club and 5.5s at the café.')
  if(!db)return add('p','Local audio storage unavailable.')
- let files=add('input','');files.type='file';files.multiple=true;files.accept='audio/*'
+ let files=add('input','');files.type='file';files.multiple=true;files.accept='audio/*,image/png'
+ add('p','Optional square sprite portraits · '+cast.map(n=>n+'.png').join(', '))
  let status=add('p','')
  files.onchange=()=>{
  let tr=db.transaction('clips','readwrite'),n=0
  for(let f of files.files){
+ let name=cast.find(n=>n+'.png'===f.name)
+ if(name&&f.size<=2000000){tr.objectStore('clips').put(f,name);n++;continue}
  let m=f.name.match(/^([a-z]+)-(\d+)\.(ogg|mp3|wav|m4a)$/i)
  if(!m||!Object.hasOwn(scripts,m[1])||!scripts[m[1]][+m[2]])continue
  tr.objectStore('clips').put(f,m[1]+'-'+Number(m[2]));n++
  }
- tr.oncomplete=()=>status.textContent=n+' clips saved'
+ tr.oncomplete=()=>{loadArt();status.textContent=n+' files saved'}
  tr.onabort=()=>status.textContent='Import failed. Check storage.'
  }
  for(let k in scripts){
