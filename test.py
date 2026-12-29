@@ -1,31 +1,57 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
- page=b.new_page(viewport={'width':800,'height':360},has_touch=True)
- errors=[]
- page.on('pageerror',lambda e:errors.append(str(e)))
- page.goto(Path('assets/index.html').resolve().as_uri())
- page.wait_for_timeout(350)
- page.screenshot(path='out/hub.png')
- page.tap('#enter')
- page.wait_for_selector('#speech',timeout=3000)
- page.get_by_text('Ask the group').tap()
- page.locator('input').fill('my game')
- page.get_by_text('Find a scene').tap()
- for i in range(3):page.get_by_text('Next →').tap()
- page.get_by_text('Fix one detail').tap()
- assert 'picture' in page.inner_text('#speech')
- page.tap('#close')
- page.evaluate('go(doors[4])')
- page.wait_for_selector('input[type=file]',timeout=5000)
- assert page.locator('details').count()==17
- print(errors)
- assert not errors
- page.set_input_files('input[type=file]', 'out/hub.png')
- page.get_by_text('0 files saved').wait_for(timeout=3000)
- page.tap('#close')
- page.evaluate('join(1)')
- assert page.locator('section canvas').count()==1
- assert page.evaluate("rooms.every((keys,i)=>keys.every(k=>scripts[k].every(s=>cast[s[0]])))")
- assert not errors,errors
+    browser=p.chromium.launch(executable_path='/usr/bin/google-chrome',
+        args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+    page=browser.new_page(viewport={'width':920,'height':414},has_touch=True)
+    page.set_default_timeout(9000)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto(Path('assets/index.html').resolve().as_uri())
+    page.wait_for_function('typeof fixedScene!=="undefined" && fixedScene && hits.length>0')
+    assert page.evaluate('!!gl')
+    def snap(name):
+        page.wait_for_timeout(440)
+        page.screenshot(path='out/'+name+'.png')
+        assert page.evaluate('gl.getError()')==0
+    snap('central')
+    page.evaluate('walkTo(points[3])')
+    page.wait_for_function('area===3 && !target')
+    snap('circle')
+    page.evaluate('walkTo(points[1])')
+    page.wait_for_selector('#speech')
+    page.get_by_text('Ask the group').tap()
+    page.locator('input').fill('my game')
+    page.get_by_text('Find a scene').tap()
+    for i in range(3):
+        page.get_by_text('Next →').tap()
+    page.get_by_text('Fix one detail').tap()
+    assert 'picture' in page.inner_text('#speech')
+    page.tap('#close')
+    page.tap('#leave')
+    page.tap('header button:first-child')
+    page.locator('#roomMap button').nth(5).tap()
+    page.get_by_text('Express',exact=True).tap()
+    page.evaluate('walkTo(points[1])')
+    page.wait_for_selector('input[type=file]')
+    assert page.locator('details').count()==page.evaluate('Object.keys(scripts).length')
+    page.set_input_files('input[type=file]', 'out/central.png')
+    page.get_by_text('0 files saved').wait_for()
+    page.tap('#close')
+    page.evaluate('join(1)')
+    assert page.locator('section canvas').count()==1
+    page.tap('#close')
+    for i in range(7):
+        page.evaluate('(i)=>travel(i)',i)
+        snap('room'+str(i))
+    for i in range(5):
+        page.evaluate('journal()')
+        page.get_by_text('Go to errand').tap()
+        page.wait_for_function('(n)=>save.quests===n',arg=i+1)
+        page.tap('#close')
+    page.reload()
+    page.wait_for_function('save.quests===5 && save.visits.length===7')
+    assert not errors,errors
+    browser.close()
+

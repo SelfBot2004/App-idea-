@@ -1,15 +1,51 @@
-<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Nightshift</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Nightshift • Central</title>
 <style>
-*{box-sizing:border-box;touch-action:manipulation}body{margin:0;background:#0c0d21;color:#fff7dc;font:16px system-ui;user-select:none}canvas{position:fixed;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
-button,input{background:#1e203e;color:inherit;font:inherit;font-weight:650;padding:10px 15px;border:1px solid #62618a;border-radius:10px;margin:3px;max-width:100%;overflow-wrap:anywhere}
-button:active,button:focus-visible,.go{background:#82ffe0;color:#11132b}header,footer{position:fixed;display:flex;align-items:center;justify-content:space-between;inset:8px 4% auto;pointer-events:none}
-button{pointer-events:auto}footer{top:auto;bottom:5px}footer button{min-height:46px}b,small{letter-spacing:2px;color:#82ffe0}header strong{background:#10112bea;padding:8px 13px;border-radius:9px;font-size:14px}
-dialog{background:#141530fa;border:1px solid #817aa9;border-radius:18px;color:inherit;width:min(580px,92vw);max-height:90vh;padding:20px;overflow:auto}dialog::backdrop{background:#070919ad}h2{margin:5px 0 14px}p{line-height:1.45}#close{float:right;position:sticky;top:0}#speech{border-left:4px solid coral;padding-left:14px;font-size:19px;min-height:77px}input{width:95%}label{display:block;margin:10px}#hint{position:fixed;bottom:17%;left:50%;transform:translateX(-50%);font-size:13px;background:#101123ed;padding:6px 12px;border-radius:10px;white-space:nowrap;pointer-events:none}
-@media(max-width:700px){body,button{font-size:13px}header strong{font-size:11px}button{padding:8px}}
-</style>
-<canvas></canvas><header><strong><b>NIGHTSHIFT</b>　<span id="clock"></span></strong><div><button onclick="eventsMenu()">What's on</button><button onclick="library()">Games</button><button onclick="apps()">Apps</button></div></header>
-<div id="hint">Tap the floor to walk · Tap a door to enter</div>
-<footer><div><button id="left">◀</button><button id="right">▶</button></div><button id="enter" class="go"></button></footer>
-<dialog><button id="close" onclick="back()">×</button><section></section></dialog>
-<script src="scripts.js"></script><script src="hub.js"></script>
+*{box-sizing:border-box;touch-action:manipulation}
+:root{color-scheme:dark;--ice:#91ffdb;--char:#111528;--gold:#ffce82}
+body{margin:0;background:#101329;color:#fff6df;font:15px/1.4 system-ui,sans-serif;user-select:none;overflow:hidden}
+#world,#glass,#fade{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#fade{opacity:0;background:#101329;pointer-events:none}
+header,footer{position:fixed;display:flex;justify-content:space-between;align-items:center;inset:9px max(3.5%,env(safe-area-inset-right)) auto max(3.5%,env(safe-area-inset-left));pointer-events:none}
+footer{top:auto;bottom:9px;align-items:flex-end}
+button,input{border:1px solid #75789377;background:#232843;color:inherit;font:inherit;font-weight:650;border-radius:10px;padding:10px 14px;margin:3px;max-width:100%;overflow-wrap:anywhere;pointer-events:auto;min-height:42px}
+header button,footer button{background:#10132af2;box-shadow:0 2px 0 #080e20a1}
+header strong{display:flex;align-items:center;gap:10px;background:#10132aeb;padding:9px 14px;border-radius:11px;font-size:14px}
+#clock{color:var(--gold);font-variant-numeric:tabular-nums}#where{border-left:1px solid #76789c;padding-left:10px}
+button:active,button:focus-visible,.go{background:var(--ice);color:#10172a}button:disabled{opacity:.55}
+#enter{min-width:114px;max-width:34vw;min-height:50px;border-radius:14px}
+#stick{width:clamp(86px,24vh,144px);aspect-ratio:1;border-radius:50%;background:#141833a6;box-shadow:inset 0 0 0 1px #dce5ff72;touch-action:none;pointer-events:auto;display:grid;place-items:center}
+#nub{width:47%;height:47%;border-radius:50%;border:2px solid #ffffff64;background:#e5fffa66;box-shadow:0 3px 9px #1013336b;pointer-events:none}
+b,small{font-weight:750;letter-spacing:1.6px;color:var(--ice)}
+#toast{position:fixed;bottom:6%;left:50%;transform:translateX(-50%);border-radius:12px;background:#0c1029e8;color:var(--gold);padding:8px 15px;pointer-events:none;text-align:center}
+dialog{background:linear-gradient(146deg,#202541,#11152d);border:1px solid #686d90;border-radius:18px;color:inherit;width:min(620px,92vw);max-height:92vh;padding:20px;overflow:auto;box-shadow:0 20px 70px #08081cab}
+dialog::backdrop{background:#080b20ad}
+#close{position:sticky;float:right;top:0;font-size:20px;line-height:1;z-index:1}
+h2{margin:5px 0 14px}p{line-height:1.47}#speech{border-left:3px solid var(--gold);padding-left:13px;font-size:18px;margin:8px 0}
+input{width:96%;user-select:text}summary{padding:7px}
+#roomMap{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0}
+#roomMap button{border-top:3px solid var(--accent);font-size:14px;min-height:66px;padding:7px}
+#roomMap span{display:block;color:#a1adc4;font-size:11px}
+section canvas{display:block;margin:0 auto 8px;image-rendering:pixelated}
+#keys{display:flex;margin:12px 0}#keys button{flex:1;height:24vh;font-size:24px}
+@media(max-height:480px){
+ body{font-size:13px}dialog{padding:12px 16px}h2{font-size:19px;margin:2px 0 7px}
+ button{padding:8px 11px;margin:2px}#speech{font-size:16px}p{margin:7px 0}
+ header strong{font-size:12px}#toast{max-width:43vw}
+}
+@media(max-width:700px){#clock,header b{display:none}#where{border:0;padding:0}header button{padding:7px;font-size:12px}#roomMap{grid-template-columns:repeat(3,1fr)}}
+</style></head>
+<body>
+<canvas id="world"></canvas><canvas id="glass"></canvas><div id="fade"></div>
+<header><strong><b>NIGHTSHIFT</b><span id="where">Central</span><span id="clock"></span></strong>
+<div><button onclick="mapMenu()">Map</button><button onclick="eventsMenu()">What's on</button><button onclick="library()">Games</button><button onclick="apps()">Apps</button></div></header>
+<footer><div id="stick" aria-label="Walk"><div id="nub"></div></div>
+<div><button id="leave" hidden onclick="travel(-1)">Exit</button><button id="enter" class="go"></button></div></footer>
+<div id="toast" hidden></div>
+<dialog><button id="close" onclick="back()" aria-label="Close">×</button><section></section></dialog>
+<script src="scripts.js"></script><script src="render.js"></script><script src="station.js"></script>
+<script src="interiors.js"></script><script src="hub.js"></script><script src="travel.js"></script>
+<script src="life.js"></script><script src="events.js"></script><script src="play.js"></script>
+</body></html>

@@ -1,0 +1,164 @@
+'use strict'
+cast.push('Pip','Switch','Luma','Nell','Bolt','Rook')
+colors.push('#f9ed94','#7acefa','#fb95b4','#9de679','#e2adff','#ff995a')
+const citizens=[
+ ['Kit','Chair of Bad Company','Everyone wants the speaking stick until someone asks a follow-up question.','Could you put the kettle on next time? I want to hear how that story ends.'],
+ ['Brass','Bridge keeper','I guard the old bridge. The new one’s got a bypass.','They finally put a sign up for my bridge. It says “No through road.”'],
+ ['Dot','End boss','They moved my fight to the tutorial. I have to lose politely now.','I taught somebody to parry yesterday. First time I was proud of losing.'],
+ ['Moss','Quiz setter','I can do any accent if the question’s written down.','Got a new round ready. All the answers are types of gravy.'],
+ ['June','Night cook','Last orders are at sunrise. After that it’s breakfast.','Same again? I’ve kept your favourite mug out.'],
+ ['Vic','Parcel runner','I carry the bits that fall out of save files. Heavy on Sundays.','That parcel you helped with? Somebody finally signed for it.'],
+ ['Pip','Botanist','The plants lean towards the high scores. I think it’s the light.','Have a look at the garden fountain. Something’s flowering in there.'],
+ ['Switch','Signal engineer','Two trains, one platform. I like a puzzle.','That rattling overhead? I fixed it. This is a different rattle.'],
+ ['Luma','Sound engineer','If you can hear me across the hall, the door seal’s gone again.','I saved that bit of silence. It’s got a lovely texture to it.'],
+ ['Nell','Night cleaner','Every token in that fountain buys me another ten minutes with the net.','I found your footprint by the arcade. Very distinctive.'],
+ ['Bolt','Cabinet repair','A loose button tells you exactly which game people love.','I’ve swapped the springs. Give Signal Rush another go.'],
+ ['Rook','Ticket collector','I keep every ticket with a funny destination.','Here’s my best one. Single to Yesterday, valid tomorrow.']
+]
+const tasks=[
+ [5,0,'Pick up Vic’s parcel','It’s addressed to the café, but the label says “do not feed after midnight”.'],
+ [2,1,'Deliver the parcel','It’s my sourdough starter! Take this spare key over to the garden.'],
+ [1,0,'Unlock the greenhouse','The key fits. A tiny envelope under the pot is addressed to the sound engineer.'],
+ [5,1,'Hand over the envelope','It’s the missing end of a recording. I owe you one. Tell the club they can start.'],
+ [3,0,'Report to the chair','Thanks for helping. We’ve put your name down as an honorary night porter.']
+]
+function mission(){
+ let q=tasks[save.quests]
+ if(!q)return
+ let room=q[0]
+ point(room===2?-3.2:2.25,2.43,q[2],()=>{
+  if(q!==tasks[save.quests])return
+  panel(q[2]);add('p',q[3])
+  save.quests++;award('task'+save.quests,'Errand complete',4)
+  if(tasks[save.quests])btn('Head to '+places[tasks[save.quests][0]].name,()=>travel(tasks[save.quests][0]))
+  else add('p','The midnight delivery is complete. The porter coat is unlocked.')
+  layout()
+ },orange,.98,.8)
+}
+function journal(){
+ panel('Night book')
+ add('p',save.coins+' tickets   ·   '+save.visits.length+'/7 venues   ·   '+Object.keys(save.talks).length+'/'+cast.length+' neighbours')
+ let q=tasks[save.quests]
+ if(q){
+  add('small','MIDNIGHT DELIVERY   '+(save.quests+1)+'/5')
+  add('p',q[2]+' at '+places[q[0]].name+'.')
+  btn('Go to errand',()=>{travel(q[0]);walkTo(points.find(p=>p.name===q[2]))}).className='go'
+ }else add('p','✓ Midnight delivery completed')
+ add('p','Signal Rush best: '+save.bests+'   ·   Scenes heard: '+save.seen.length)
+ btn('Wardrobe',wardrobe);btn('Station map',mapMenu)
+ for(let i=0;i<cast.length;i++)if(save.talks[i])add('p',cast[i]+'  /  '+citizens[i][1]+'  ·  '+save.talks[i]+' chats')
+}
+const coats=['#fff8e6',rose,sky,ice,'#ffc356']
+function wardrobe(){
+ panel('Wardrobe')
+ add('p','Pick a coat. Your total tickets unlock colours.')
+ ;['Snow','Raspberry','Lagoon','Mint','Night porter'].forEach((s,i)=>{
+  let unlocked=i===4?save.quests===5:save.coins>=i*4
+  let b=btn((save.coat===i?'✓ ':'')+s+(unlocked?'':i===4?' · Finish delivery':' · '+i*4+' tickets'),()=>{save.coat=i;persist();back()})
+  b.disabled=!unlocked;b.style.borderColor=coats[i]
+ })
+}
+function talk(i){
+ let [name,job,a,b]=citizens[i]
+ panel(name);add('small',job.toUpperCase())
+ const n=save.talks[i]||0
+ add('p',n===0?a:n%2?b:a)
+ save.talks[i]=n+1;persist();award('friend'+i,'Met '+name,2)
+ if(i<5)btn('Listen in',()=>join(i<3?0:1))
+ if(i===10)btn('Play Signal Rush',rush)
+ if(i===8)btn('Sound booth',booth)
+ btn('See you later',back)
+}
+function populate(){
+ actors=[]
+ function place(i,x,z){actors.push({i,x,z,walk:false,angle:0,action:()=>talk(i),name:cast[i],reach:1.26,col:colors[i]})}
+ if(area<0){
+  for(let i=5;i<12;i++)place(i,0,0)
+ }else{
+  const seats=[
+   [[11,1.55,-3.37],[7,-4,2.33]],
+   [[6,-2.33,-1.42],[9,3.8,1.1]],
+   [[3,-4.08,.31],[4,.28,-3.52]],
+   [[0,0,-2.46],[1,-2.03,-2.22],[2,2.03,-2.22]],
+   [[10,-2.32,-.85]],[[8,1.33,-3.77]],[]
+  ]
+  for(let a of seats[area])place(...a)
+ }
+}
+function commute(now){
+ if(area>=0)return
+ // Travel from one door down an open lane, cross, then turn towards another.
+ for(let a of actors){
+  const i=a.i-5,cycle=26+i*3,n=now/cycle+i*.371,j=Math.floor(n),f=n-j
+  const start=((j+i*3)%7-3)*8,end=((j+1+i*3)%7-3)*8
+  const lane=.06+(i%4)*.88
+  const journey=[[0,start,-3],[.095,start,-3],[.25,start,lane],[.71,end,lane],[.9,end,-3],[1,end,-3]]
+  let k=1
+  for(;k<journey.length-1&&f>journey[k][0];k++){}
+  const [u,x,z]=journey[k-1],[v,b,d]=journey[k]
+  a.x=x+(b-x)*(f-u)/(v-u);a.z=z+(d-z)*(f-u)/(v-u)
+  a.walk=x!==b||d!==z;a.angle=Math.atan2(b-x,d-z)
+ }
+}
+function robot(x,z,i,angle,step,walk){
+ let col=i<0?coats[save.coat]:colors[i],sway=walk?sin(step):0,bob=walk?Math.abs(sway)*.065:sin(t*2.7+i)*.017
+ shiftX=x;shiftZ=z
+ pillar(0,.046,0,.42,0,'#242038',10)
+ if(i>=0&&portraits[i]){shiftX=shiftZ=0;return}
+ const sign=sin(angle),dir=cos(angle)
+ for(let s of [-1,1]){
+  let leg=s*sway*.145
+  block(s*.127+leg*sign,.055+Math.max(0,leg)*.65,leg*dir,.202,.31,.255,navy)
+  block(s*.127+leg*sign,.051+Math.max(0,leg)*.65,leg*dir+.052,.215,.105,.313,'#111627')
+  block(s*.3,.41+bob-s*sway*.09,-leg*dir,.136,.32,.212,col)
+  block(s*.3,.36+bob-s*sway*.09,-leg*dir,.139,.116,.217,navy)
+ }
+ block(0,.3+bob,0,.486,.5,.35,col)
+ block(0,.31+bob,0,.503,.087,.37,navy)
+ rect(0,.44+bob,.18,.037,.3,navy)
+ rect(.115,.57+bob,.182,.074,.059,brass)
+ block(0,.77+bob,0,.33,.12,.32,'#a24a52')
+ block(0,.86+bob,0,.64,.53,.492,col)
+ block(0,.929+bob,.228,.579,.314,.1,'#101632')
+ for(let s of [-1,1])rect(s*.127+sign*.06,1.018+bob,.283,.057,(t+i*.9)%5<.095?.025:.12,ice)
+ block(0,.856+bob,0,.53,.04,.51,navy)
+ if(i===1||i===3||i===6){
+  for(let s of [-1,1])pillar(s*.216,1.39+bob,0,.096,.221,col,5,.035)
+ }else if(i===2||i===5||i===10){
+  pillar(0,1.39+bob,0,.023,.19,navy);block(0,1.55+bob,0,.11,.11,.11,rose)
+ }else if(i===0||i===4||i===11||i<0){
+  block(0,1.356+bob,.042,.756,.075,.64,navy)
+  block(0,1.43+bob,0,.538,.125,.412,col)
+  block(0,1.445+bob,.208,.53,.044,.024,brass)
+ }else for(let s of [-1,1])block(.34*s,1+bob,0,.12,.25,.33,navy)
+ shiftX=shiftZ=0
+}
+function movingParts(){
+ if(area<0)tram()
+ if(area===5)for(let j=0;j<33;j++)rect(-2.56+j*.16,1.63,-5.91,.082,.25+.72*Math.abs(sin(j*.58+t*2.7)),j%4===0?rose:ice)
+ if(area===1)for(let j=0;j<20;j++){
+  let u=(t*.68+j*.17)%1
+  pillar(cos(j*4)*u,1.44+1.54*u-2.3*u*u,-2.15+sin(j*4)*u,.046,.069,ice,4)
+ }
+ for(let a of actors)robot(a.x,a.z,a.i,a.angle,t*8+a.i,a.walk)
+ robot(player.x,player.z,-1,heading,stride,speed>.001)
+ rim(player.x,.055,player.z,.476,.036,ice,18)
+ if(paths.length){
+  for(let i=1;i<paths.length;i+=2)tile(paths[i].x,.058,paths[i].z,.088,.088,ice)
+  let p=paths.at(-1);rim(p.x,.05,p.z,.26,.03,cream,12)
+ }
+ for(let p of points){
+  if(area>=0&&p.sign<2.25&&p.name!=='Central'){
+   rim(p.x,.055,p.z,.45,.032,p.col,16)
+   if(p.name===tasks[save.quests]?.[2])block(p.x,.42+.088*sin(t*3),p.z,.31,.31,.31,orange)
+  }
+ }
+}
+function drawSprites(){
+ pen.imageSmoothingEnabled=false
+ for(let a of actors){
+  let [u,v,k]=project(a.x,0,a.z)
+  if(portraits[a.i])pen.drawImage(portraits[a.i],u-.82*k,v-1.64*k,1.64*k,1.64*k)
+ }
+}
+
