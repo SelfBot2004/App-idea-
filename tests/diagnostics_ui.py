@@ -117,7 +117,10 @@ with sync_playwright() as pw:
  ok(ev(p,"(()=>{const d=document.querySelector('dialog');return d.scrollWidth<=d.clientWidth+2})()"),'portrait no horizontal overflow')
  ok(ev(p,'diagnosticsLayout().dialogInside'),'portrait dialog safe area')
  if os.environ.get('NIGHTSHIFT_DIAG_PREVIEWS'):p.screenshot(path=str(ROOT/'diagnostics-portrait.png'))
- p.set_viewport_size({'width':920,'height':414});p.wait_for_timeout(200)
+ p.set_viewport_size({'width':920,'height':414})
+ # Chromium software rendering can deliver resize/layout events after 200ms.
+ # Require the actual new viewport and the same safe bounds before asserting.
+ p.wait_for_function("diagnosticsLayout().layout.w===920&&diagnosticsLayout().layout.h===414&&diagnosticsLayout().dialogInside&&!diagnosticsLayout().dialogOverflow",timeout=5000)
  ok(ev(p,'diagnosticsLayout().dialogInside&&!diagnosticsLayout().dialogOverflow'),'landscape no horizontal overflow')
  if os.environ.get('NIGHTSHIFT_DIAG_PREVIEWS'):p.screenshot(path=str(ROOT/'diagnostics-landscape.png'))
  # Hidden controller test ends; no stale 'Listening' display or navigation on resume.

@@ -13,6 +13,12 @@ function guestSpriteBinding(p,r){
  if(hit.group.id==='pokemon'&&hit.file.name==='Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb'&&label==='Pikachu · Pokémon Yellow'&&r.palette==='DMG-D0')speaker='Pikachu'
  if(hit.group.id==='sonic'&&hit.file.name==='Sonic The Hedgehog (USA, Europe).md'&&label==='Sonic · Sonic the Hedgehog'&&r.palette==='MD-RGB3')speaker='Sonic'
  if(hit.group.id==='mario'&&hit.file.name==='Super Mario World (USA).sfc'&&label==='Mario · Super Mario World'&&r.palette==='SNES-RGB5')speaker='Mario'
+ if(hit.group.id==='sonic'&&hit.file.name==='Sonic The Hedgehog 2 (World) (Rev B).md'&&label==='Sonic · Sonic the Hedgehog 2'&&r.palette==='MD-RGB3')speaker='Sonic'
+ if(hit.group.id==='zelda'&&hit.file.name==='Legend of Zelda, The - A Link to the Past (USA).sfc'&&label==='Link · The Legend of Zelda: A Link to the Past'&&r.palette==='SNES-RGB5')speaker='Link'
+ if(hit.group.id==='pacman'&&hit.file.name==='Pac-Man 2 - The New Adventures (USA).sfc'&&label==='Pac-Man · Pac-Man 2: The New Adventures'&&r.palette==='SNES-RGB5')speaker='Pac-Man'
+ if(hit.group.id==='donkeykong'&&hit.file.name==='Donkey Kong Country (USA) (Rev 2).sfc'&&label==='Donkey Kong · Donkey Kong Country'&&r.palette==='SNES-RGB5')speaker='Donkey Kong'
+ if(hit.group.id==='kirby'&&hit.file.name==='Kirby Super Star (USA).sfc'&&label==='Kirby · Kirby Super Star'&&r.palette==='SNES-RGB5')speaker='Kirby'
+ if(hit.group.id==='streetfighter'&&hit.file.name==='Street Fighter II Turbo (USA) (Rev 1).sfc'&&label==='Ryu · Street Fighter II Turbo'&&r.palette==='SNES-RGB5')speaker='Ryu'
  if(!speaker)return null
  try{verifiedSpritePixels(r)}catch{return null}
  return {v:1,id:p.id,revision:rev,file:hit.file.name,speaker,label,palette:r.palette||'DMG-E4',rgb:['MD-RGB3','SNES-RGB5'].includes(r.palette)?r.rgb:undefined,pixels:r.pixels,width:r.width,height:r.height}

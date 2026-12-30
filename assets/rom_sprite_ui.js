@@ -10,9 +10,10 @@ function verifiedSpriteRevision(p){
 function verifiedSpritePixels(r){
  if(!r||r.error||typeof r.label!=='string'||!r.label||r.label.length>150||typeof r.pixels!=='string')throw Error('Unsupported sprite response.')
  const md=r.palette==='MD-RGB3',snes=r.palette==='SNES-RGB5',colour=md||snes
- const width=md?32:16,height=md?40:snes?32:16,count=width*height
- if(r.width!==width||r.height!==height||r.pixels.length!==4*Math.ceil(count/3))throw Error('Invalid local sprite size.')
- if(colour&&(r.label!==(md?'Sonic · Sonic the Hedgehog':'Mario · Super Mario World')||typeof r.rgb!=='string'||r.rgb.length!==64))throw Error('Invalid local colour palette response.')
+ const shapes={'Sonic · Sonic the Hedgehog':[32,40,'MD-RGB3'],'Sonic · Sonic the Hedgehog 2':[32,48,'MD-RGB3'],'Mario · Super Mario World':[16,32,'SNES-RGB5'],'Link · The Legend of Zelda: A Link to the Past':[16,24,'SNES-RGB5'],'Pac-Man · Pac-Man 2: The New Adventures':[32,32,'SNES-RGB5'],'Donkey Kong · Donkey Kong Country':[38,40,'SNES-RGB5'],'Kirby · Kirby Super Star':[24,24,'SNES-RGB5'],'Ryu · Street Fighter II Turbo':[40,80,'SNES-RGB5']}
+ const shape=colour?shapes[r.label]:[16,16,r.palette],width=shape?.[0],height=shape?.[1],count=width*height
+ if(!shape||shape[2]!==r.palette||r.width!==width||r.height!==height||r.pixels.length!==4*Math.ceil(count/3))throw Error('Invalid local sprite size.')
+ if(colour&&(typeof r.rgb!=='string'||r.rgb.length!==64))throw Error('Invalid local colour palette response.')
  const raw=atob(r.pixels),rgba=new Uint8ClampedArray(count*4)
  if(raw.length!==count)throw Error('Invalid local sprite size.')
  const palette=colour?atob(r.rgb):r.palette===undefined||r.palette==='DMG-E4'?[0,153,85,0]:r.palette==='DMG-D0'?[0,255,153,0]:null
@@ -27,7 +28,7 @@ function verifiedSpritePixels(r){
 }
 function hasVerifiedSpriteCandidate(p){
  const h=typeof curatedFileMatch==='function'?curatedFileMatch(p):null
- return !!h&&p.size===h.file.size&&['Super Mario Land (World) (Rev 1).gb','Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb','Sonic The Hedgehog (USA, Europe).md','Super Mario World (USA).sfc'].includes(h.file.name)
+ return !!h&&p.size===h.file.size&&['Super Mario Land (World) (Rev 1).gb','Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb','Sonic The Hedgehog (USA, Europe).md','Sonic The Hedgehog 2 (World) (Rev B).md','Super Mario World (USA).sfc','Legend of Zelda, The - A Link to the Past (USA).sfc','Pac-Man 2 - The New Adventures (USA).sfc','Donkey Kong Country (USA) (Rev 2).sfc','Kirby Super Star (USA).sfc','Street Fighter II Turbo (USA) (Rev 1).sfc'].includes(h.file.name)
 }
 function cabinetVerifiedSprite(p){
  const id=p?.id

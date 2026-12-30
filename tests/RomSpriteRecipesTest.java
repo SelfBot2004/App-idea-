@@ -61,15 +61,15 @@ public final class RomSpriteRecipesTest {
   check(RomSpriteRecipes.sprite(new ByteArrayInputStream(new byte[524288]),524288)==null);
   for(String arg:args){
    byte[] rom=Files.readAllBytes(Paths.get(arg));
-   boolean yellow=rom.length==1048576,smw=RomSpriteRecipes.sha256(rom).equals("0838e531fe22c077528febe14cb3ff7c492f1f5fa8de354192bdff7137c27f5b"),sonic=rom.length==524288&&!smw;
+   boolean sonic2=RomSpriteRecipes.sha256(rom).equals("568e5e9557c4c1ef67305fcda429ce503149144e80de6f9aba80e709a8fcde66"),yellow=rom.length==1048576&&!sonic2,smw=RomSpriteRecipes.sha256(rom).equals("0838e531fe22c077528febe14cb3ff7c492f1f5fa8de354192bdff7137c27f5b"),sonic=rom.length==524288&&!smw;
    RomSpriteRecipes.Sprite s=RomSpriteRecipes.sprite(new ByteArrayInputStream(rom));
-   check(s!=null);check(s.width==(sonic?32:16)&&s.height==(sonic?40:smw?32:16));check(s.label.startsWith(sonic?"Sonic":yellow?"Pikachu":"Mario"));check(s.palette.equals(sonic?"MD-RGB3":smw?"SNES-RGB5":yellow?"DMG-D0":"DMG-E4"));
-   check((smw?"430f1478c7348afe6bc4a42a86eb0755f25c9ea24984d004c946a77dbfe688d9":sonic?"d20e9b28c53b1ffa18d70b9bb3d98a654ffce953e39ae6ad3f39ca0a00df4abe":yellow?"57f9b4d7b9f782425108bf93d8c98324a65edace9ed8bad5f44eb31320bbd9e8":"cbcccef3887e859ce5ac6f9ccb28fccdc2660c2294aa359ca2ac49bffd7db4f4").equals(RomSpriteRecipes.sha256(s.pixels)));
-   int[] hist=new int[sonic||smw?16:4];for(byte b:s.pixels)hist[b]++;
-   check(Arrays.equals(hist,smw?new int[]{315,14,55,29,1,4,18,0,19,8,7,9,6,11,16,0}:sonic?new int[]{688,50,135,100,59,20,38,5,39,12,45,35,17,30,7,0}:yellow?new int[]{129,65,0,62}:new int[]{172,26,12,46}));
-   if(sonic)check("c1e554996167e921386638f511ed4532c628384b0c732ddef535b2bf5fbe9111".equals(RomSpriteRecipes.sha256(s.rgb)));else if(smw)check("fa063e34360b464ccd941c807045db616ee0fbc87b7fa5048a6b1ba5bc8752fb".equals(RomSpriteRecipes.sha256(s.rgb)));else check(s.rgb==null);
+   check(s!=null);check(s.width==(sonic||sonic2?32:16)&&s.height==(sonic2?48:sonic?40:smw?32:16));check(s.label.startsWith(sonic||sonic2?"Sonic":yellow?"Pikachu":"Mario"));check(s.palette.equals(sonic||sonic2?"MD-RGB3":smw?"SNES-RGB5":yellow?"DMG-D0":"DMG-E4"));
+   check((sonic2?"fce9e4af4e87ccb0207a344c2842c24369c78aa3c7722ab40d0edacbff76e169":smw?"430f1478c7348afe6bc4a42a86eb0755f25c9ea24984d004c946a77dbfe688d9":sonic?"d20e9b28c53b1ffa18d70b9bb3d98a654ffce953e39ae6ad3f39ca0a00df4abe":yellow?"57f9b4d7b9f782425108bf93d8c98324a65edace9ed8bad5f44eb31320bbd9e8":"cbcccef3887e859ce5ac6f9ccb28fccdc2660c2294aa359ca2ac49bffd7db4f4").equals(RomSpriteRecipes.sha256(s.pixels)));
+   int[] hist=new int[sonic||sonic2||smw?16:4];for(byte b:s.pixels)hist[b]++;
+   check(Arrays.equals(hist,sonic2?new int[]{953,68,108,49,68,24,46,11,23,21,48,45,20,52,0,0}:smw?new int[]{315,14,55,29,1,4,18,0,19,8,7,9,6,11,16,0}:sonic?new int[]{688,50,135,100,59,20,38,5,39,12,45,35,17,30,7,0}:yellow?new int[]{129,65,0,62}:new int[]{172,26,12,46}));
+   if(sonic2)check("80b9dab9180933029727da1607454e80ff356dfa6b56a306ac4cc662d4c773c6".equals(RomSpriteRecipes.sha256(s.rgb)));else if(sonic)check("c1e554996167e921386638f511ed4532c628384b0c732ddef535b2bf5fbe9111".equals(RomSpriteRecipes.sha256(s.rgb)));else if(smw)check("fa063e34360b464ccd941c807045db616ee0fbc87b7fa5048a6b1ba5bc8752fb".equals(RomSpriteRecipes.sha256(s.rgb)));else check(s.rgb==null);
    check(Arrays.equals(s.pixels,RomSpriteRecipes.sprite(new ByteArrayInputStream(rom),rom.length).pixels));
-   check(RomSpriteRecipes.sprite(new ByteArrayInputStream(rom),yellow?65536:1048576)==null);
+   check(RomSpriteRecipes.sprite(new ByteArrayInputStream(rom),rom.length==1048576?65536:1048576)==null);
    ByteArrayInputStream zeroReads=new ByteArrayInputStream(rom){
     boolean zero=true;@Override public synchronized int read(byte[] b,int off,int len){
      zero=!zero;return zero?0:super.read(b,off,Math.min(len,7));

@@ -2,7 +2,7 @@
 // Original station guest billboard drawn from an explicitly assigned, exact
 // linked local sprite record only. No guest pixels or recordings are embedded.
 // At most one canvas per current bank socket; leaving the bank releases it.
-const guestWorldMax=8,guestWorldMaxSide=64,guestWorldKeyLimit=4;
+const guestWorldMax=8,guestWorldMaxSide=80,guestWorldKeyLimit=4;
 let guestWorldCache=new Map(),guestWorldEpoch=0,guestWorldStamp='';
 let guestWorldRefs=null,guestWorldForced=false;
 // Saving a local assignment makes the visible bank's next render revalidate.
@@ -17,7 +17,7 @@ function guestWorldClear(){
 }
 function guestWorldDescriptor(id,slot,identity){
  const p=profileFor(id),rev=typeof verifiedSpriteRevision==='function'?verifiedSpriteRevision(p):null;
- if(!p||!rev||p.readable===false||typeof id!=='string'||!id||id.length>256)return null;
+ if(!p||!rev||p.readable!==true||typeof id!=='string'||!id||id.length>256)return null;
  if(typeof hasVerifiedSpriteCandidate!=='function'||!hasVerifiedSpriteCandidate(p))return null;
  return {id,slot,rev,file:p.file,size:p.size,identity:identity??powerIdentity(p)}
 }

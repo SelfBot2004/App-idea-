@@ -6,11 +6,15 @@ import java.security.MessageDigest;
 /** Exact-content recipes; local, explicit, read-only. Contains no cartridge or artwork bytes. */
 public final class RomSpriteRecipes {
  private RomSpriteRecipes() {}
- private static final int SML_BYTES=65536, SONIC_BYTES=524288, YELLOW_BYTES=1048576;
- public static final int MAX_ROM_BYTES=YELLOW_BYTES;
+ private static final int SML_BYTES=65536, SONIC_BYTES=524288, YELLOW_BYTES=1048576, RYU_BYTES=2621440;
+ public static final int MAX_ROM_BYTES=DkSpriteRecipe.ROM_BYTES;
+ private static final String RYU_SHA="09083869afdc353da7addea88b191b859f11f79ff655f221cbc581d21d2dd8c3";
  private static final String SML_SHA="49fbd2f61f953d5ef28cab73e357e524c3009ad19fcf30f6a9ee0ae273be41dc";
  private static final String SMW_SHA="0838e531fe22c077528febe14cb3ff7c492f1f5fa8de354192bdff7137c27f5b";
+ private static final String SONIC2_SHA="568e5e9557c4c1ef67305fcda429ce503149144e80de6f9aba80e709a8fcde66";
  private static final String SONIC_SHA="46160baa06362c711c9f1a5017cb7371026444936c8af5e93a78996cf32ff2a6";
+ private static final String ZELDA_SHA="66871d66be19ad2c34c927d6b14cd8eb6fc3181965b6e517cb361f7316009cfb";
+ private static final String KIRBY_SHA="4e095fbbdec4a16b075d7140385ff68b259870ca9e3357f076dfff7f3d1c4a62";
  private static final String YELLOW_SHA="8cbaa499397e4f1a679c992ea9382a2dd7942ab398b48c19829c2d9529de47bf";
  public static final class Sprite {
   public final int width, height;
@@ -24,7 +28,7 @@ public final class RomSpriteRecipes {
    this.width=width;this.height=height;this.label=label;this.palette=palette;this.pixels=pixels;this.rgb=rgb;
   }
  }
- public static boolean supportsSize(long size){return size==SML_BYTES||size==SONIC_BYTES||size==YELLOW_BYTES;}
+ public static boolean supportsSize(long size){return size==SML_BYTES||size==SONIC_BYTES||size==YELLOW_BYTES||size==PacMan2SpriteRecipe.ROM_BYTES||size==DkSpriteRecipe.ROM_BYTES||size==RYU_BYTES;}
  private static int readUpTo(InputStream in,byte[] b,int pos)throws IOException{
   while(pos<b.length){
    int n=in.read(b,pos,b.length-pos);
@@ -63,6 +67,11 @@ public final class RomSpriteRecipes {
   if(rom==null)return null;
   byte[] pixels=new byte[16*16];
   String sha=sha256(rom);
+  if(rom.length==RYU_BYTES&&RYU_SHA.equals(sha)){
+   // Muted local versus frame 2387: 14 exact OAM objects; all 38 raw SNES tiles
+   // match one contiguous VRAM/ROM block. CGRAM palette 4 matches full source words.
+   return ryuStanding(rom);
+  }
   if(rom.length==SML_BYTES&&SML_SHA.equals(sha)){
    // These four source offsets match actual live OAM tiles in world 1-1.
    tile(rom,0x8032,pixels,16,0,0);tile(rom,0x8042,pixels,16,8,0);
@@ -86,6 +95,35 @@ public final class RomSpriteRecipes {
    mdPiece(rom,0x21afe+14*32,sonic,32,8,32,3,1);
    return new Sprite(32,40,"Sonic · Sonic the Hedgehog","MD-RGB3",sonic,mdPalette(rom,0x2388));
   }
+  if(rom.length==1048576&&SONIC2_SHA.equals(sha)){
+   // Exact supplied ROM, header checksum does not match the recomputation.
+   // Muted boot verified Emerald Hill Act 1 standing Sonic alone, SAT 12–16.
+   // Five source blocks (18 tiles) uniquely match the loaded VRAM groups.
+   byte[] sonic2=new byte[32*48];
+   mdPiece(rom,0x504c0,sonic2,32,0,0,1,4);
+   mdPiece(rom,0x50700,sonic2,32,8,0,2,2);
+   mdPiece(rom,0x505c0,sonic2,32,8,16,2,2);
+   mdPiece(rom,0x50640,sonic2,32,8,32,1,2);
+   mdPiece(rom,0x50780,sonic2,32,16,32,2,2);
+   // Both source palette spans match live CRAM; use the first exact match.
+   return new Sprite(32,48,"Sonic · Sonic the Hedgehog 2","MD-RGB3",sonic2,mdPalette(rom,0x28be));
+  }
+  if(rom.length==1048576&&ZELDA_SHA.equals(sha)){
+   // Standing down-facing Link in his house: OAM 105 (body) behind OAM 104
+   // (head). Two overlapping 16x16 objects produce a verified 16x24 image.
+   byte[] link=new byte[16*24];
+   zeldaPiece(rom,0x804c0,link,8);zeldaPiece(rom,0x80040,link,0);
+   byte[] paletteWords=new byte[32]; // index zero transparent
+   System.arraycopy(rom,0xdd308,paletteWords,2,30);
+   return new Sprite(16,24,"Link · The Legend of Zelda: A Link to the Past","SNES-RGB5",link,snesRgb(paletteWords));
+  }
+  if(rom.length==DkSpriteRecipe.ROM_BYTES&&KIRBY_SHA.equals(sha)){
+   // Spring Breeze / Green Greens airborne Kirby: two unique contiguous raw
+   // ROM tile groups match nine live VRAM tiles in six OAM pieces. The ROM
+   // palette produces all 455 visible nontransparent RGB565 screen pixels.
+   return new Sprite(24,24,"Kirby · Kirby Super Star","SNES-RGB5",kirbyPixels(rom),
+    snesRgb(java.util.Arrays.copyOfRange(rom,0x467d6,0x467f6)));
+  }
   if(rom.length==YELLOW_BYTES&&YELLOW_SHA.equals(sha)){
    // Four unique live OAM tile matches, standing follower after rival battle in Oak's lab.
    // Original DMG object palette D0 (index 0 transparent); no colorized fan rendering.
@@ -93,7 +131,64 @@ public final class RomSpriteRecipes {
    tile(rom,0xfe80f,pixels,16,0,8);tile(rom,0xfe81f,pixels,16,8,8);
    return new Sprite(16,16,"Pikachu · Pokémon Yellow","DMG-D0",pixels);
   }
+  if(rom.length==PacMan2SpriteRecipe.ROM_BYTES){
+   PacMan2SpriteRecipe.Data d=PacMan2SpriteRecipe.extract(rom);if(d!=null)return new Sprite(PacMan2SpriteRecipe.WIDTH,PacMan2SpriteRecipe.HEIGHT,PacMan2SpriteRecipe.LABEL,PacMan2SpriteRecipe.PALETTE,d.pixels,d.rgb);
+  }
+  if(rom.length==DkSpriteRecipe.ROM_BYTES&&DkSpriteRecipe.ROM_SHA.equals(sha)){
+   DkSpriteRecipe.Result d=DkSpriteRecipe.extract(rom);if(d!=null)return new Sprite(DkSpriteRecipe.WIDTH,DkSpriteRecipe.HEIGHT,DkSpriteRecipe.LABEL,DkSpriteRecipe.PALETTE,d.pixels,d.rgb);
+  }
   return null;
+ }
+ /** Assemble the observed 3x3 SNES 4bpp raw tile pose without art or ROM bytes. */
+ static byte[] kirbyPixels(byte[] rom){
+  if(rom==null||rom.length!=DkSpriteRecipe.ROM_BYTES)throw new IllegalArgumentException("Invalid Kirby source length");
+  byte[] out=new byte[24*24];
+  int a=0x2d60e0,b=0x2e1200;
+  kirbyTile4bpp(rom,a,out,0,0);kirbyTile4bpp(rom,a+32,out,8,0);kirbyTile4bpp(rom,a+64,out,16,0);
+  kirbyTile4bpp(rom,b,out,0,8);kirbyTile4bpp(rom,b+32,out,8,8);kirbyTile4bpp(rom,b+64,out,16,8);
+  kirbyTile4bpp(rom,a+96,out,0,16);kirbyTile4bpp(rom,a+128,out,8,16);kirbyTile4bpp(rom,b+96,out,16,16);
+  return out;
+ }
+ static void kirbyTile4bpp(byte[] src,int at,byte[] dst,int x,int y){
+  if(src==null||dst==null||at<0||at>src.length-32||x<0||x>16||y<0||y>16||dst.length!=576)
+   throw new IllegalArgumentException("Invalid Kirby tile bounds");
+  for(int row=0;row<8;row++)for(int col=0;col<8;col++){
+   int bit=7-col;
+   int k=((src[at+row*2]>>>bit)&1)|(((src[at+row*2+1]>>>bit)&1)<<1)|(((src[at+16+row*2]>>>bit)&1)<<2)|(((src[at+17+row*2]>>>bit)&1)<<3);
+   dst[(y+row)*24+x+col]=(byte)k;
+  }
+ }
+ /** Ryu, local SNES VS battle at Ryu's rooftop stage; verified frame 2387.
+  * Exact 38-tile raw source block; no decompression, guessed artwork or stored pixels.
+  * OAM positions are relative to the original screen extent (53,115), 40x80,
+  * all horizontally flipped. Lower index first sprite has precedence. */
+ private static Sprite ryuStanding(byte[] rom){
+  int[][] pieces={{32,5,8,37},{8,8,8,36},{16,0,16,14},{24,16,8,35},
+   {32,24,8,33},{24,24,8,34},{8,16,16,12},{32,56,8,32},
+   {0,48,16,6},{16,48,16,4},{6,32,16,10},{22,32,16,8},{7,64,16,2},{24,64,16,0}};
+  byte[] out=new byte[40*80];
+  for(int i=pieces.length-1;i>=0;i--){int[] q=pieces[i];snesRyuPiece(rom,0x101f00,out,q[0],q[1],q[2],q[3]);}
+  return new Sprite(40,80,"Ryu · Street Fighter II Turbo","SNES-RGB5",out,
+   snesRgb(java.util.Arrays.copyOfRange(rom,0xfc5c0,0xfc5e0)));
+ }
+ /** Exact Ryu raw planar 4bpp tile block (38 tiles); HFlip is set, VFlip clear. */
+ static void snesRyuPiece(byte[] source,int start,byte[] out,int x,int y,int d,int tile){
+  if(source==null||out==null||start<0||start>source.length-1216||out.length!=40*80||
+    (d!=8&&d!=16)||x<0||x>40-d||y<0||y>80-d||tile<0||tile>=38)
+   throw new IllegalArgumentException("Invalid Ryu piece bounds");
+  int n=d/8;
+  for(int j=0;j<n;j++)for(int i=0;i<n;i++){
+   int idx=((tile+j*16)&0xf0)|((tile+i)&15);
+   if(idx>=38)throw new IllegalArgumentException("Ryu tile outside verified block");
+  }
+  for(int j=0;j<n;j++)for(int i=0;i<n;i++){
+   int idx=((tile+j*16)&0xf0)|((tile+i)&15),at=start+idx*32;
+   for(int row=0;row<8;row++)for(int col=0;col<8;col++){
+    int bit=7-col,k=((source[at+row*2]>>>bit)&1)|(((source[at+row*2+1]>>>bit)&1)<<1)|
+     (((source[at+16+row*2]>>>bit)&1)<<2)|(((source[at+17+row*2]>>>bit)&1)<<3);
+    if(k!=0)out[(y+j*8+row)*40+x+d-1-i*8-col]=(byte)k;
+   }
+  }
  }
  /** Bounded verified LC-LZ2 subset used by the exact SMW cartridge graphics block. */
  static byte[] decodeSmwLz2(byte[] src,int start,int end,int expected)throws IOException{
@@ -132,6 +227,20 @@ public final class RomSpriteRecipes {
     int bit=7-col;
     int k=((src[at+row*2]>>>bit)&1)|(((src[at+row*2+1]>>>bit)&1)<<1)|(((src[at+16+row*2]>>>bit)&1)<<2)|(((src[at+17+row*2]>>>bit)&1)<<3);
     dst[(y+j*8+row)*16+15-i*8-col]=(byte)k;
+   }
+  }
+ }
+ /** Unflipped SNES 2x2 planar object, 16 tile row stride. Nonzero pixels
+  * overlay the previously drawn rear object; transparent source preserves it. */
+ static void zeldaPiece(byte[] src,int offset,byte[] dst,int y){
+  if(src==null||dst==null||offset<0||offset>src.length-576||y<0||((long)y+16)*16>dst.length)
+   throw new IllegalArgumentException("Invalid Zelda piece bounds");
+  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+   int at=offset+j*512+i*32;
+   for(int row=0;row<8;row++)for(int col=0;col<8;col++){
+    int bit=7-col;
+    int k=((src[at+row*2]>>>bit)&1)|(((src[at+row*2+1]>>>bit)&1)<<1)|(((src[at+16+row*2]>>>bit)&1)<<2)|(((src[at+17+row*2]>>>bit)&1)<<3);
+    if(k!=0)dst[(y+j*8+row)*16+i*8+col]=(byte)k;
    }
   }
  }

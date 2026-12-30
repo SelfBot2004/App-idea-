@@ -12,7 +12,7 @@ mkdir -p out/classes
 find out/classes -name '*.class' -delete
 aapt2 compile --dir res -o out/res.zip
 aapt2 link -I "$JAR" --manifest AndroidManifest.xml -A assets -o out/base.apk out/res.zip
-javac --release 8 -classpath "$JAR" -d out/classes Hub.java RomSpriteRecipes.java DocumentAccessProbe.java
+javac --release 8 -classpath "$JAR" -d out/classes Hub.java RomSpriteRecipes.java DocumentAccessProbe.java PacMan2SpriteRecipe.java DkSpriteRecipe.java
 d8 --lib "$JAR" --min-api 26 --output out $(find out/classes -name '*.class')
 (cd out && zip -q base.apk classes.dex)
 zipalign -f 4 out/base.apk out/aligned.apk

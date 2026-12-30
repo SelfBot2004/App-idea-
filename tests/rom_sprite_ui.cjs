@@ -17,4 +17,7 @@ for(const bad of [{...md,width:31},{...md,height:16},{...md,rgb:''},{...md,rgb:'
 const sn={width:16,height:32,label:'Mario · Super Mario World',palette:'SNES-RGB5',pixels:Buffer.from(Array.from({length:512},(_,i)=>i%16)).toString('base64'),rgb:Buffer.from(Array.from({length:48},(_,i)=>i)).toString('base64')};
 assert.deepStrictEqual(Array.from(c.verifiedSpritePixels(sn).slice(0,16)),[0,1,2,0,3,4,5,255,6,7,8,255,9,10,11,255]);
 for(const bad of [{...sn,width:32},{...sn,height:16},{...sn,rgb:''},{...sn,pixels:Buffer.alloc(512,16).toString('base64')},{...sn,label:'Other'},{...sn,palette:'MD-RGB3'}])assert.throws(()=>c.verifiedSpritePixels(bad));
+const md2={...md,width:32,height:48,label:'Sonic · Sonic the Hedgehog 2',pixels:Buffer.from(Array.from({length:1536},(_,i)=>i%16)).toString('base64')};
+assert.deepStrictEqual(Array.from(c.verifiedSpritePixels(md2).slice(0,16)),[0,1,2,0,3,4,5,255,6,7,8,255,9,10,11,255]);
+for(const bad of [{...md2,height:40},{...md2,label:md.label},{...md2,rgb:''},{...md2,pixels:Buffer.alloc(1536,16).toString('base64')},{...md2,palette:'SNES-RGB5'}])assert.throws(()=>c.verifiedSpritePixels(bad));
 console.log('NIGHTSHIFT_ROM_SPRITE_UI_PASS synthetic index palette, malformed response/revision guards')
