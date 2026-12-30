@@ -41,4 +41,16 @@ check(e('guestSpriteBinding',{...sp,file:'Sonic The Hedgehog 2 (World) (Rev B).m
 check(e('guestSpriteBinding',sp,{...sr,rgb:''})===null)
 check(e('guestSpriteBinding',sp,{...sr,pixels:Buffer.alloc(1280,16).toString('base64')})===null)
 check(e('guestSpriteBinding',yp,sr)===null)
+const mp={...profile,id:'smw',file:'Super Mario World (USA).sfc',size:524288}
+const mr={width:16,height:32,label:'Mario · Super Mario World',palette:'SNES-RGB5',pixels:Buffer.from(Array.from({length:512},(_,i)=>i%16)).toString('base64'),rgb:sr.rgb,grantRevision:'1'}
+const mb=e('guestSpriteBinding',mp,mr)
+check(mb?.speaker==='Mario'&&mb.palette==='SNES-RGB5'&&mb.rgb===mr.rgb)
+check(e('guestSpriteRecordMatches',mp,'Mario',mb))
+check(!e('guestSpriteRecordMatches',{...mp,grantRevision:'2'},'Mario',mb))
+check(!e('guestSpriteRecordMatches',profile,'Mario',mb))
+check(e('guestSpriteBinding',profile,mr)===null)
+check(e('guestSpriteBinding',mp,r)===null)
+check(e('guestSpriteBinding',mp,{...mr,palette:'MD-RGB3'})===null)
+check(e('guestSpriteBinding',mp,{...mr,pixels:Buffer.alloc(512,16).toString('base64')})===null)
+check(e('guestSpriteBinding',mp,{...mr,rgb:''})===null)
 console.log('GUEST_PORTRAIT_PASS '+checks+' synthetic binding/revision/identity checks; no artwork fixture embedded')

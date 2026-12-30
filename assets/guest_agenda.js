@@ -90,6 +90,7 @@ function guestAgendaCandidates(){
  if(typeof guestAvailableScenes!=='function'||typeof guestSceneCabinets!=='function'||typeof guestFreezeCabinets!=='function')return []
  const rows=[]
  for(const scene of guestAvailableScenes()){
+  if(scene.longProgramme)continue // extended chapter replays are explicitly on-demand, not scheduled slots
   const cabins=guestSceneCabinets(scene)
   if(!cabins)continue
   const frozen=guestFreezeCabinets(cabins),pace=guestPace[scene.pace],duration=guestDuration(scene)

@@ -55,6 +55,7 @@ function panel(s){
 }
 function apps(){
  panel('Departures')
+ if(typeof diagnosticsMenu==='function')btn('Station diagnostics',()=>diagnosticsMenu())
  if(!native)return add('p','Installed apps are available in the Android build.')
  let list=Object.entries(JSON.parse(native.apps())).sort((a,b)=>a[1].localeCompare(b[1]))
  let q=add('input','');q.placeholder='Find an app'
@@ -75,6 +76,7 @@ function slot(room,now=Date.now()){
 }
 function eventsMenu(){
  panel('On air')
+ if(typeof diagnosticsMenu==='function')btn('Station diagnostics',()=>diagnosticsMenu())
  titles.forEach((name,i)=>{
  let s=slot(i);add('p',name+'  ·  '+sceneNames[s.key]+'  ·  '+s.left+'s left')
  btn('Walk there',()=>visit(i?2:3));btn('Listen live',()=>join(i))

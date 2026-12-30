@@ -1,0 +1,19 @@
+/* Scoped diagnostics; never display test UI until explicitly requested. */
+.diagnostics-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
+@media(min-width:700px) and (orientation:landscape){.diagnostics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.diagnostics-card{padding:11px;margin:6px 0;background:#121b30;border:1px solid #526782;border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.diagnostics-card h3{margin:3px 0 6px;font-size:1.05em}.diagnostics-card p{margin:5px 0}
+.diagnostics-card button{font-size:13px;min-height:44px;margin:3px 3px 3px 0}
+.diagnostics-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:7px 0}
+.diagnostics-metrics>div{border:1px solid #607c8b;border-top:2px solid var(--ice);border-radius:8px;background:#1d2d45;text-align:center;padding:6px 3px;min-width:0}
+.diagnostics-metrics strong{display:block;font-size:18px;font-variant-numeric:tabular-nums;color:#fff6df;white-space:nowrap}
+.diagnostics-metrics small{display:block;font-size:9px;letter-spacing:.45px;line-height:1.2;color:var(--ice)}
+.diagnostics-flags{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:4px}
+.diagnostics-flags small{border:1px solid #535e73;border-radius:5px;padding:4px;font-size:10px;letter-spacing:.25px}
+.diag-yes{color:#a4ffd6}.diag-no{color:#ffc5ae}.diagnostics-status{color:var(--gold);font-weight:650}
+.diag-source-axes,.diag-source-pressed,.diag-source-seen,.diag-source-count{font-variant-numeric:tabular-nums}
+#diagnostics-report{box-sizing:border-box;width:100%;max-width:100%;padding:10px;background:#111a2d;border:1px solid #687893;border-radius:10px;color:#e8f4ee;font:12px/1.35 ui-monospace,monospace;user-select:text;resize:vertical}
+#diagnostics-overlay{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:calc(var(--safe-top) + 58px);max-width:min(86vw,480px);width:max-content;background:#0b1628ee;border:1px solid #77b6aa;border-radius:12px;color:#fff6df;text-align:center;padding:6px 10px;pointer-events:none;font-variant-numeric:tabular-nums;box-shadow:0 3px 12px #0006}
+#diagnostics-overlay p{margin:3px 0;font-weight:700}#diagnostics-overlay button{pointer-events:auto;font-size:12px;min-height:44px;margin:2px}
+@media(max-width:460px) and (orientation:portrait){#diagnostics-overlay{top:calc(var(--safe-top) + 122px)}}
+@media(max-height:480px){.diagnostics-card{padding:8px;margin:4px 0}.diagnostics-metrics strong{font-size:16px}}

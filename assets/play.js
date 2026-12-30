@@ -33,6 +33,7 @@ function mapMenu(){
  let home=add('button','Community station',m);home.onclick=()=>travel(-1,0)
  add('p',save.visits.length+'/'+places.filter(Boolean).length+' visited   ·   '+save.coins+' tickets   ·   '+save.collected.length+' flowers')
  btn('Night book',journal);btn('Favourites',()=>favourites())
+ if(typeof diagnosticsMenu==='function')btn('Station diagnostics',()=>diagnosticsMenu())
  btn(save.zoom?'Wider view':'Closer view',()=>{save.zoom=save.zoom?0:1;persist();back()})
  btn('Controls',()=>{panel('Getting around');add('p','Use the stick or tap the floor. Tap signs and neighbours to walk over. The express pads open the map. Select a venue for a walk or an instant ride.');add('p','Controller: left stick / D-pad to walk, A interact, B back, Y map, hold X to run. D-pad moves between visible menu items; left/right changes a focused option list. A selects. Touch overrides the stick. Keyboard: WASD, Enter, Escape and M.')})
 }
@@ -244,11 +245,11 @@ function nativeState(id){
 window.NightshiftNativePad={
  button(id,index,pressed){
   let p=nativeState(id)
-  if(p&&Number.isInteger(index)&&index>=0&&index<p.buttons.length)p.buttons[index]=!!pressed
+  if(p&&Number.isInteger(index)&&index>=0&&index<p.buttons.length){p.buttons[index]=!!pressed;if(typeof diagnosticsNativePadObserved==='function')diagnosticsNativePadObserved()}
  },
  axes(id,x,z,hx,hy){
   let p=nativeState(id)
-  if(p){p.axes=[axisValue(x),axisValue(z)];p.hat=[axisValue(hx),axisValue(hy)]}
+  if(p){p.axes=[axisValue(x),axisValue(z)];p.hat=[axisValue(hx),axisValue(hy)];if(typeof diagnosticsNativePadObserved==='function')diagnosticsNativePadObserved()}
  },
  disconnect(id){
   nativePads.delete(id)
@@ -325,6 +326,7 @@ function activateMenu(){
 let navRepeat=0,navDirection=0
 function control(dt){
  syncModal()
+ if(typeof diagnosticsCaptureControllerTick==='function'&&diagnosticsCaptureControllerTick()){prior=[];padMoveArmed=false;padActionsArmed=false;padMenuArmed=false;navRepeat=0;navDirection=0;return}
  const pad=readPad(),held=i=>!!pad?.buttons[i]
  const axis=radial(pad?.axes[0],pad?.axes[1])
  const moveHeld=Math.hypot(...axis)>0||held(12)||held(13)||held(14)||held(15)
@@ -364,10 +366,11 @@ function tick(ms){
  if(document.hidden||ms-frameTime<15)return
  let dt=Math.min(.05,(ms-frameTime)/1000);frameTime=ms;t=ms/1000
  control(dt)
- if(dlg.open){if(stage)meeting();return}
+ if(dlg.open){if(typeof diagnosticsWorldBlocked==='function')diagnosticsWorldBlocked();if(stage)meeting();return}
  if(journey&&Date.now()-journey.start>=journey.duration)arrive()
  commute(Date.now()/1000);camera(1-Math.exp(-dt*8));choose()
  render();paintMarkers();chatter()
+ if(typeof diagnosticsWorldFrame==='function')diagnosticsWorldFrame(ms)
  if(area>=0&&area<7){
   let [a,b,k]=projectFloor(0,5.08)
   if(b<height*.94&&dist(player,points[0])>1.12){

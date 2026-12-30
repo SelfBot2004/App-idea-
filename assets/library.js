@@ -140,6 +140,7 @@ function stationResult(message,kind){
  else{if(kind==='changed'||kind==='error')refresh();if(typeof note==='function')note(cabinetStatus)}
 }
 function cabinetRefreshStatus(){
+ if(typeof guestGalleryRefreshVisible==='function'&&guestGalleryRefreshVisible())return
  if(dlg.open&&body.dataset.cabinetPanel==='profile'&&cabinetMode==='profile'&&cabinetId){
   // Return from an emulator or picker: reread actual grant/handler state.
   const id=cabinetId;refresh();const p=profileFor(id);if(p)game(id,p.title);else library()
@@ -237,6 +238,7 @@ function game(id,name){
  }
  const open=btn('Open with…',()=>launchCurrentCabinet(p,false));open.className='go';open.disabled=p.readable===false
  if(typeof appendManualEmulatorOption==='function')appendManualEmulatorOption(p,choices)
+ if(typeof appendDocumentAccessOption==='function')appendDocumentAccessOption(p,choices)
  if(native&&typeof native.updateProfile==='function'){
   btn('Edit cabinet profile',()=>cabinetEdit(p))
   btn(p.readable===false?'Relink document to restore access':'Relink document',()=>cabinetAction('relink',[id]))

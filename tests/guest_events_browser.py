@@ -12,9 +12,10 @@ with sync_playwright() as p:
  page.add_init_script('''window.mockProfiles=[];window.actions=[];window.Station={profiles:()=>JSON.stringify(mockProfiles),titles:()=>JSON.stringify({}),apps:()=>JSON.stringify({}),handlers:()=>JSON.stringify([]),pick:()=>actions.push("pick"),play:id=>actions.push(id),updateProfile:()=>true,forget:id=>actions.push(id)}''')
  page.goto(Path('assets/index.html').resolve().as_uri());page.wait_for_function('!!fixedScene && !!gl')
  stats=page.evaluate('''()=>{const a=guestScenes.flatMap(s=>s.lines.concat(...s.choices.map(c=>c[1]))),k=guestScenes.map(s=>s.id);return {scenes:k.length,base:guestScenes.reduce((n,s)=>n+s.lines.length,0),lines:a.length,uniqueIds:k.length===new Set(k).size,branches:guestScenes.filter(s=>s.choices.length).length,primary:guestScenes.filter(s=>s.groups.length===1&&curatedCatalog.find(g=>g.id===s.groups[0]).primary).length,crossover:guestScenes.filter(s=>s.groups.length>1).length,valid:guestScenes.every(s=>s.groups.every(g=>guestGroups.includes(g))&&s.lines.length>=12&&s.choices.every(q=>q[1].length>=3)&&s.lines.concat(...s.choices.map(c=>c[1])).every(l=>l.length===2&&l.every(x=>typeof x==="string"&&x.trim())&&(!guestSpeakerGroup[l[0]]||s.groups.includes(guestSpeakerGroup[l[0]]))))}}''')
- assert stats=={'scenes':42,'base':674,'lines':912,'uniqueIds':True,'branches':33,'primary':30,'crossover':8,'valid':True},stats
+ assert stats=={'scenes':46,'base':914,'lines':1200,'uniqueIds':True,'branches':37,'primary':33,'crossover':9,'valid':True},stats
  # Stable IDs and exact text for all 34 prior scenes; additions cannot rewrite user recordings.
  assert hashlib.sha256(page.evaluate("JSON.stringify(guestScenes.slice(0,34))").encode()).hexdigest()=='0e141358907997db862deb56c9056ae12d6eb88c23f308653c740c6e1cb862da'
+ assert hashlib.sha256(page.evaluate("JSON.stringify(guestScenes.slice(0,42))").encode()).hexdigest()=='df0c68694916fb36bd2fb8ba37b1d93f5de6ef4ae0b489d41d71ae1a0a4e4b38'
  print(stats)
  # No local active profiles = no fictional guests, including stale direct dispatch.
  page.evaluate("guestMeetingsMenu()")
@@ -24,7 +25,7 @@ with sync_playwright() as p:
  # Actual curated metadata only, default 8 exact primary groups. Deliberately wrong size and name-only manually selected cannot admit scenes.
  page.evaluate('''()=>{for(const g of curatedCatalog)for(const [rank,f] of g.files.entries())mockProfiles.push({id:g.id+'-'+rank,title:f.title,file:f.name,size:f.size,system:f.system,source:"folder",grantRevision:"1",readable:true});let sample=mockProfiles[0];mockProfiles.push({...sample,id:"wrongsize",size:7});mockProfiles.push({...sample,id:"unknownsize",size:null});refresh()}''')
  assert page.evaluate("guestActiveCabinets().map(x=>x.row.id)") == ['mario','sonic','pokemon','pacman','zelda','streetfighter','donkeykong','kirby']
- assert page.evaluate("guestAvailableScenes().length")==38
+ assert page.evaluate("guestAvailableScenes().length")==42
  assert page.evaluate("guestAvailableScenes('gta-0').length===0&&guestAvailableScenes('wrongsize').length===0&&guestAvailableScenes('unknownsize').length===0")
  # Yellow guides are surfaced first only for the exact, readable active Yellow cabinet.
  guide_ids=['pokemon-yellow-first-steps','pokemon-yellow-first-catch','pokemon-yellow-rock-gym','pokemon-yellow-team-menu']
@@ -73,7 +74,7 @@ with sync_playwright() as p:
  # Actual profile entry and real portrait hook with no game assets.
  page.evaluate('window.portraitCalls=[];window.guestPortrait=(id,name,el)=>portraitCalls.push([id,name,el.isConnected]);game("mario-0","Mario")')
  page.get_by_role('button',name='Guest conversations',exact=True).tap()
- assert page.locator('[data-guest-scene]').count()==6
+ assert page.locator('[data-guest-scene]').count()==8
  page.locator('[data-guest-scene="mario-waiting"]').tap()
  assert '2:24' in page.locator('section').inner_text()
  page.get_by_role('button',name='Read manually').tap()
@@ -166,5 +167,5 @@ with sync_playwright() as p:
  assert not errors,errors
  assert not network,network
  assert page.evaluate('actions.length===0')
- print('NIGHTSHIFT_GUEST_EVENTS_PASS exact active and optional-title guards; manual/branched/auto/hidden/close; real speaker hook; 38 fictional primary+crossovers including four beginner guides; local-only; small landscape and portrait safe areas')
+ print('NIGHTSHIFT_GUEST_EVENTS_PASS exact active and optional-title guards; manual/branched/auto/hidden/close; real speaker hook; 42 fictional primary+crossovers including four beginner guides; local-only; small landscape and portrait safe areas')
  browser.close()

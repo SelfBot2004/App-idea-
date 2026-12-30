@@ -115,5 +115,6 @@ function collectionShelf(){
   for(const [id,name] of featured){let option=add('option',name,pick);option.value=id;option.selected=id===save.displayCabinet}
   btn('Display label',()=>{if(featured.some(([id])=>id===pick.value)){save.displayCabinet=pick.value;persist()}collectionShelf()}).className='go'
  }else btn('Link a game',library)
+ if(typeof appendGuestGalleryShelf==='function')appendGuestGalleryShelf()
  btn('Night book',journal)
 }

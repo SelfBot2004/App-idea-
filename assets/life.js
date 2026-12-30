@@ -69,6 +69,7 @@ function journal(){
  if(typeof appendGuestAgendaJournal==='function')appendGuestAgendaJournal()
  const visitor=NightLife.visitor(lifeState,Date.now());if(visitor)add('p',cast[visitor.i]+(visitor.active?' is visiting Flat 07.':' is coming to Flat 07 shortly.'))
  btn('Invite a neighbour',inviteNeighbour)
+ if(typeof appendGuestGalleryJournal==='function')appendGuestGalleryJournal()
  btn('Wardrobe',wardrobe);btn('Station map',mapMenu)
  for(let i=0;i<cast.length;i++)if(save.talks[i]){
   const r=lifeState.residents[i],schedule=NightLife.schedule(i,Date.now(),lifeState),where=schedule.venue

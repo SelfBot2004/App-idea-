@@ -132,7 +132,7 @@ function v06CabinetPolish(){
  const direct=Array.from(body.children),buttons=direct.filter(n=>n.tagName==='BUTTON')
  const title=direct.find(n=>n.tagName==='H2')
  if(!title)return
- const launches=buttons.filter(b=>b.textContent==='Open with…'||b.textContent.startsWith('Play with ')||b.textContent==='Relink document to restore access'||b.hasAttribute('data-manual-emulator-option'))
+ const launches=buttons.filter(b=>b.textContent==='Open with…'||b.textContent.startsWith('Play with ')||b.textContent==='Relink document to restore access'||b.hasAttribute('data-manual-emulator-option')||b.hasAttribute('data-document-access-option'))
  const controls=buttons.filter(b=>!launches.includes(b))
  const launch=v06Group('v06-action-grid v06-launch-actions',launches)
  let launchBox=null

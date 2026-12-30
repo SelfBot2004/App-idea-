@@ -26,6 +26,15 @@ public class Hub extends Activity {
  SharedPreferences games;
  private final Map<String,String> uriIndex=new HashMap<>();
  private volatile boolean scanning;
+ private static final DocumentAccessProbe.Gate ACCESS_PROBE_GATE=new DocumentAccessProbe.Gate();
+ // Cancellation can contact a provider. Never run it on the UI/JS thread or
+ // queue unlimited cancellation work from an unresponsive provider.
+ private static final java.util.concurrent.ThreadPoolExecutor ACCESS_CANCEL=new java.util.concurrent.ThreadPoolExecutor(
+  0,1,20L,java.util.concurrent.TimeUnit.SECONDS,new java.util.concurrent.SynchronousQueue<Runnable>(),
+  r->{Thread t=new Thread(r,"nightshift-document-cancel");t.setDaemon(true);return t;});
+ private final Object accessLock=new Object();
+ private boolean accessDestroyed;
+ private volatile AccessRequest accessRequest;
  ValueCallback<Uri[]> callback;
  String relinkId;
  int[] safeInsets={0,0,0,0};
@@ -76,6 +85,7 @@ public class Hub extends Activity {
   b.putString("relinkId",relinkId);super.onSaveInstanceState(b);
  }
  protected void onDestroy(){
+  cancelDocumentAccess();
   if(inputManager!=null)inputManager.unregisterInputDeviceListener(padDevices);
   if(callback!=null){callback.onReceiveValue(null);callback=null;}
   if(web!=null){web.removeJavascriptInterface("Station");android.view.ViewParent parent=web.getParent();if(parent instanceof ViewGroup)((ViewGroup)parent).removeView(web);web.destroy();web=null;}
@@ -656,6 +666,126 @@ public class Hub extends Activity {
    else m.reason="Filename extensions are not proof of format. This bounded reader supports conventional iNES, GB/GBC, GBA, Mega Drive/Genesis , common SNES, Master System/Game Gear and Nintendo DS header candidates only.";
    return m;
   }
+ }
+ // Diagnostic is asynchronous: a provider can block in open/read despite a
+ // one-byte budget. Never run provider I/O on Activity or WebView bridge threads.
+ private static final long ACCESS_TIMEOUT_MS=8000;
+ private static final class AccessRequest {
+  final DocumentAccessProbe.Gate.Lease lease;
+  final java.lang.ref.WeakReference<Hub> owner;
+  final String id,revision,request;
+  final Uri uri;
+  final Handler main=new Handler(Looper.getMainLooper());
+  final CancellationSignal signal=new CancellationSignal();
+  final java.util.concurrent.atomic.AtomicBoolean terminal=new java.util.concurrent.atomic.AtomicBoolean();
+  final java.util.concurrent.atomic.AtomicBoolean cancelQueued=new java.util.concurrent.atomic.AtomicBoolean();
+  final Runnable timeout;
+  AccessRequest(Hub hub,DocumentAccessProbe.Gate.Lease lease,String id,String revision,String request,Uri uri){
+   this.owner=new java.lang.ref.WeakReference<>(hub);this.lease=lease;this.id=id;this.revision=revision;this.request=request;this.uri=uri;
+   this.timeout=()->{
+    if(terminal.compareAndSet(false,true)){cancelProviderRead(this);deliverDocumentAccess(this,DocumentAccessProbe.Status.TIMEOUT);}
+   };
+  }
+ }
+ private static void cancelProviderRead(AccessRequest q){
+  if(!q.cancelQueued.compareAndSet(false,true))return;
+  try{ACCESS_CANCEL.execute(()->{try{q.signal.cancel();}catch(RuntimeException ignored){}});}
+  catch(java.util.concurrent.RejectedExecutionException ignored){}
+ }
+ private void cancelDocumentAccess(){
+  AccessRequest q;
+  // Separate lock: destroying the Activity must not wait behind provider I/O
+  // or permit a just-admitted request to arrive after this cancellation.
+  synchronized(accessLock){accessDestroyed=true;q=accessRequest;accessRequest=null;}
+  if(q==null)return;
+  q.main.removeCallbacks(q.timeout);
+  if(q.terminal.compareAndSet(false,true))cancelProviderRead(q);
+  // Do not release the global lease. The provider worker releases on actual exit.
+ }
+ private static String accessReply(String request,String revision,DocumentAccessProbe.Status status){
+  JSONObject reply=new JSONObject();put(reply,"request",request==null?"":request);put(reply,"grantRevision",revision==null?"":revision);put(reply,"status",status.code);return reply.toString();
+ }
+ private synchronized DocumentAccessProbe.Status accessGrantStatus(String id,String revision,Uri uri){
+  try{
+   JSONObject current=profile(id);
+   if(current==null||!sameDocumentGrant(uri.toString(),revision,current))return DocumentAccessProbe.Status.STALE;
+   if(!profileRead(current))return DocumentAccessProbe.Status.REVOKED;
+   return DocumentAccessProbe.Status.CHECKING;
+  }catch(RuntimeException ignored){return DocumentAccessProbe.Status.PROVIDER_ERROR;}
+ }
+ private static DocumentAccessProbe.Status liveAccessGrant(AccessRequest q){
+  Hub hub=q.owner.get();return hub==null?DocumentAccessProbe.Status.STALE:hub.accessGrantStatus(q.id,q.revision,q.uri);
+ }
+ private static InputStream openAccessStream(ContentResolver resolver,AccessRequest q)throws IOException{
+  // AssetFileDescriptor read-only access uses the same content provider as
+  // openInputStream, with a best-effort cancellation signal for slow providers.
+  android.content.res.AssetFileDescriptor fd=resolver.openAssetFileDescriptor(q.uri,"r",q.signal);
+  if(fd==null)return null;
+  try{return fd.createInputStream();}
+  catch(IOException|RuntimeException e){try{fd.close();}catch(IOException ignored){}throw e;}
+ }
+ private static void deliverDocumentAccess(AccessRequest q,DocumentAccessProbe.Status status){
+  q.main.post(()->{
+   Hub hub=q.owner.get();if(hub==null||hub.web==null)return;
+   synchronized(hub.accessLock){if(hub.accessDestroyed||hub.accessRequest!=q)return;hub.accessRequest=null;}
+   // A stale completion cannot clear a newly admitted request. No document URI,
+   // byte, raw provider exception, file contents or pathname cross this callback.
+   hub.web.evaluateJavascript("if(typeof cabinetDocumentAccessResult==='function')cabinetDocumentAccessResult("
+    +JSONObject.quote(q.request)+","+JSONObject.quote(q.revision)+","+JSONObject.quote(status.code)+")",null);
+  });
+ }
+ private static void runDocumentAccess(ContentResolver resolver,AccessRequest q){
+  DocumentAccessProbe.Status status=DocumentAccessProbe.Status.PROVIDER_ERROR;
+  try{
+   if(q.terminal.get())return;
+   status=liveAccessGrant(q);
+   if(status==DocumentAccessProbe.Status.CHECKING&&!q.terminal.get()){
+    status=DocumentAccessProbe.readOne(()->openAccessStream(resolver,q));
+    // Recorded grant and selected URI/revision must still match after stream is closed.
+    DocumentAccessProbe.Status after=liveAccessGrant(q);
+    if(after!=DocumentAccessProbe.Status.CHECKING)status=after;
+   }
+  }catch(RuntimeException ignored){status=DocumentAccessProbe.Status.PROVIDER_ERROR;}
+  finally{
+   q.main.removeCallbacks(q.timeout);
+   ACCESS_PROBE_GATE.release(q.lease);
+   if(q.terminal.compareAndSet(false,true))deliverDocumentAccess(q,status);
+  }
+ }
+ @JavascriptInterface public synchronized String checkDocumentAccess(String id,String revision,String request){
+  if(request==null||!request.matches("[A-Za-z0-9_-]{1,96}")||revision==null||!revision.matches("[1-9][0-9]{0,127}"))
+   return accessReply("","",DocumentAccessProbe.Status.INVALID);
+  try{
+   synchronized(accessLock){if(accessDestroyed)return accessReply(request,revision,DocumentAccessProbe.Status.STALE);}
+   JSONObject p=profile(id);
+   if(p==null)return accessReply(request,revision,DocumentAccessProbe.Status.MISSING);
+   if(!revision.equals(grantRevision(p)))return accessReply(request,revision,DocumentAccessProbe.Status.STALE);
+   if(!profileRead(p))return accessReply(request,revision,DocumentAccessProbe.Status.REVOKED);
+   DocumentAccessProbe.Gate.Lease lease=ACCESS_PROBE_GATE.tryAcquire();
+   if(lease==null)return accessReply(request,revision,DocumentAccessProbe.Status.BUSY);
+   AccessRequest q=null;
+   try{
+    // The worker receives only the app resolver and weak Activity reference.
+    ContentResolver resolver=getApplicationContext().getContentResolver();
+    q=new AccessRequest(this,lease,id,revision,request,Uri.parse(p.optString("uri")));
+    synchronized(accessLock){
+     if(accessDestroyed){ACCESS_PROBE_GATE.release(lease);return accessReply(request,revision,DocumentAccessProbe.Status.STALE);}
+     accessRequest=q;
+    }
+    final AccessRequest work=q;
+    Thread worker=new Thread(()->runDocumentAccess(resolver,work),"nightshift-document-check");worker.setDaemon(true);
+    String launched=accessReply(request,revision,DocumentAccessProbe.Status.CHECKING);
+    q.main.postDelayed(q.timeout,ACCESS_TIMEOUT_MS);
+    worker.start();
+    return launched;
+   }catch(RuntimeException|Error e){
+    if(q!=null){q.terminal.set(true);q.main.removeCallbacks(q.timeout);}
+    synchronized(accessLock){if(accessRequest==q)accessRequest=null;}
+    ACCESS_PROBE_GATE.release(lease);
+    if(e instanceof Error)throw (Error)e;
+    return accessReply(request,revision,DocumentAccessProbe.Status.PROVIDER_ERROR);
+   }
+  }catch(RuntimeException ignored){return accessReply(request,revision,DocumentAccessProbe.Status.PROVIDER_ERROR);}
  }
  private long documentSize(Uri u){
   try(Cursor c=getContentResolver().query(u,new String[]{OpenableColumns.SIZE},null,null,null)){

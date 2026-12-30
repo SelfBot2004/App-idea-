@@ -12,9 +12,10 @@ function guestSpriteBinding(p,r){
  if(hit.group.id==='mario'&&hit.file.name==='Super Mario Land (World) (Rev 1).gb'&&label==='Mario · Super Mario Land (World) (Rev 1)'&&(r.palette===undefined||r.palette==='DMG-E4'))speaker='Mario'
  if(hit.group.id==='pokemon'&&hit.file.name==='Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb'&&label==='Pikachu · Pokémon Yellow'&&r.palette==='DMG-D0')speaker='Pikachu'
  if(hit.group.id==='sonic'&&hit.file.name==='Sonic The Hedgehog (USA, Europe).md'&&label==='Sonic · Sonic the Hedgehog'&&r.palette==='MD-RGB3')speaker='Sonic'
+ if(hit.group.id==='mario'&&hit.file.name==='Super Mario World (USA).sfc'&&label==='Mario · Super Mario World'&&r.palette==='SNES-RGB5')speaker='Mario'
  if(!speaker)return null
  try{verifiedSpritePixels(r)}catch{return null}
- return {v:1,id:p.id,revision:rev,file:hit.file.name,speaker,label,palette:r.palette||'DMG-E4',rgb:r.palette==='MD-RGB3'?r.rgb:undefined,pixels:r.pixels,width:r.width,height:r.height}
+ return {v:1,id:p.id,revision:rev,file:hit.file.name,speaker,label,palette:r.palette||'DMG-E4',rgb:['MD-RGB3','SNES-RGB5'].includes(r.palette)?r.rgb:undefined,pixels:r.pixels,width:r.width,height:r.height}
 }
 function guestSpriteKey(id,speaker){return 'guest-portrait-v1:'+encodeURIComponent(id)+':'+encodeURIComponent(speaker)}
 function guestSpriteRecordMatches(p,speaker,record){
@@ -31,7 +32,7 @@ function saveGuestSprite(p,r,done){
   if(!guestSpriteRecordMatches(live,record.speaker,record)){finish(false,'The linked ROM changed. Verify again.');return}
   const tx=db.transaction('clips','readwrite')
   tx.objectStore('clips').put(record,guestSpriteKey(p.id,record.speaker))
-  tx.oncomplete=()=>finish(true,record.speaker+' portrait saved for this linked ROM revision.')
+  tx.oncomplete=()=>{if(typeof guestWorldInvalidate==='function')guestWorldInvalidate(record.id);finish(true,record.speaker+' portrait saved for this linked ROM revision.')}
   tx.onerror=tx.onabort=()=>finish(false,'Could not save the local portrait.')
  }catch{finish(false,'Local guest portrait storage is unavailable.')}
 }

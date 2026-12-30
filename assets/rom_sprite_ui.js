@@ -9,25 +9,25 @@ function verifiedSpriteRevision(p){
 }
 function verifiedSpritePixels(r){
  if(!r||r.error||typeof r.label!=='string'||!r.label||r.label.length>150||typeof r.pixels!=='string')throw Error('Unsupported sprite response.')
- const md=r.palette==='MD-RGB3'
- const width=md?32:16,height=md?40:16,count=width*height
+ const md=r.palette==='MD-RGB3',snes=r.palette==='SNES-RGB5',colour=md||snes
+ const width=md?32:16,height=md?40:snes?32:16,count=width*height
  if(r.width!==width||r.height!==height||r.pixels.length!==4*Math.ceil(count/3))throw Error('Invalid local sprite size.')
- if(md&&(r.label!=='Sonic · Sonic the Hedgehog'||typeof r.rgb!=='string'||r.rgb.length!==64))throw Error('Invalid Genesis palette response.')
+ if(colour&&(r.label!==(md?'Sonic · Sonic the Hedgehog':'Mario · Super Mario World')||typeof r.rgb!=='string'||r.rgb.length!==64))throw Error('Invalid local colour palette response.')
  const raw=atob(r.pixels),rgba=new Uint8ClampedArray(count*4)
  if(raw.length!==count)throw Error('Invalid local sprite size.')
- const palette=md?atob(r.rgb):r.palette===undefined||r.palette==='DMG-E4'?[0,153,85,0]:r.palette==='DMG-D0'?[0,255,153,0]:null
- if(!palette||(md&&palette.length!==48))throw Error('Unsupported verified object palette.')
+ const palette=colour?atob(r.rgb):r.palette===undefined||r.palette==='DMG-E4'?[0,153,85,0]:r.palette==='DMG-D0'?[0,255,153,0]:null
+ if(!palette||(colour&&palette.length!==48))throw Error('Unsupported verified object palette.')
  for(let i=0;i<count;i++){
   const k=raw.charCodeAt(i)
-  if(k>(md?15:3))throw Error('Invalid local sprite index.')
-  if(md)rgba.set([palette.charCodeAt(k*3),palette.charCodeAt(k*3+1),palette.charCodeAt(k*3+2),k===0?0:255],4*i)
+  if(k>(colour?15:3))throw Error('Invalid local sprite index.')
+  if(colour)rgba.set([palette.charCodeAt(k*3),palette.charCodeAt(k*3+1),palette.charCodeAt(k*3+2),k===0?0:255],4*i)
   else {const c=palette[k];rgba.set([c,c,c,k===0?0:255],4*i)}
  }
  return rgba
 }
 function hasVerifiedSpriteCandidate(p){
  const h=typeof curatedFileMatch==='function'?curatedFileMatch(p):null
- return !!h&&p.size===h.file.size&&['Super Mario Land (World) (Rev 1).gb','Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb','Sonic The Hedgehog (USA, Europe).md'].includes(h.file.name)
+ return !!h&&p.size===h.file.size&&['Super Mario Land (World) (Rev 1).gb','Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb','Sonic The Hedgehog (USA, Europe).md','Super Mario World (USA).sfc'].includes(h.file.name)
 }
 function cabinetVerifiedSprite(p){
  const id=p?.id
@@ -55,9 +55,10 @@ function cabinetVerifiedSprite(p){
   canvas.style.cssText='width:min(160px,100%);height:auto;position:static;image-rendering:pixelated;background:repeating-conic-gradient(#30334a 0% 25%,#50536a 0% 50%) 0 0 / 16px 16px'
   const ctx=canvas.getContext('2d'),frame=ctx.createImageData(r.width,r.height)
   frame.data.set(rgba);ctx.putImageData(frame,0,0)
-  add('p',(r.palette==='MD-RGB3'?'Verified original Mega Drive / Genesis palette.':'Verified monochrome Game Boy object palette.')+' Index zero is transparent. You choose whether to assign this sprite.')
+  add('p',(r.palette==='MD-RGB3'?'Verified original Mega Drive / Genesis palette.':r.palette==='SNES-RGB5'?'Verified original SNES palette.':'Verified monochrome Game Boy object palette.')+' Index zero is transparent. You choose whether to assign this sprite.')
   const binding=typeof guestSpriteBinding==='function'?guestSpriteBinding(p,r):null
   if(binding&&typeof saveGuestSprite==='function'){
+   add('p','An assigned guest portrait also appears near its linked socket while that exact cabinet is featured.')
    const use=btn('Use '+binding.speaker+' in guest meetings',()=>{
     if(!current(use))return
     use.disabled=true;saveGuestSprite(p,r,(ok,message)=>{if(!current(use))return;status.textContent=message;use.disabled=ok})

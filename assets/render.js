@@ -178,6 +178,7 @@ function render(){
  drawBuffer(movingBuffer,stream.subarray(0,streamSize),true)
  overlay(fixedScene);overlay({labels,lights})
  drawSprites()
+ if(typeof drawGuestWorld==='function')drawGuestWorld()
 }
 screen.addEventListener('webglcontextlost',e=>e.preventDefault())
 screen.addEventListener('webglcontextrestored',()=>{initGPU();bake()})
