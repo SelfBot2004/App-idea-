@@ -1,5 +1,7 @@
 """Real Chromium WebView analogue; timed playback is accelerated by Playwright clock."""
 import os
+import re
+from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 exe=os.environ.get('CHROME_BINARY','/usr/bin/google-chrome')
@@ -39,7 +41,12 @@ with sync_playwright() as p:
  page.get_by_text('receipt-0 · ORIGINAL CLIP').wait_for()
  assert page.evaluate('playing instanceof Audio')
  # Auto schedule with accelerated clock and bounded stop, including pause/hide behavior.
- page.clock.install()
+ # Keep fake time stopped between API calls. A running fake clock leaks real
+ # CI/browser scheduling time into new caption timers (fast_forward fires any
+ # due timer only once per jump, and can start the following timer late).
+ installed=datetime(2030,1,1,12,0,tzinfo=timezone.utc)
+ page.clock.install(time=installed)
+ page.clock.pause_at(installed+timedelta(seconds=60))
  page.get_by_role('button',name='Start auto').tap()
  page.clock.fast_forward(8001)
  assert 'receipt' in page.locator('#speech').inner_text()
@@ -62,8 +69,25 @@ with sync_playwright() as p:
  page.clock.fast_forward(30000);assert not page.locator('dialog').is_visible()
  page.evaluate("startProgramme('closing','auto')")
  # Complete all chapters at scheduled pace (same timers, fast-forward one by one).
- durations=page.evaluate("programmePlan('closing').lines.map(q=>q.pace)")
- for ms in durations:page.clock.fast_forward(ms+1)
+ lines=page.evaluate("programmePlan('closing').lines.map(q=>({pace:q.pace,text:scripts[q.key][q.i].slice(1),key:q.key,i:q.i}))")
+ def assert_caption(index):
+  progress=page.locator('section p').filter(has_text=re.compile(r'Caption [0-9]+/[0-9]+'))
+  assert progress.count()==1,('caption count',index,progress.count())
+  assert re.search(rf'Caption {index+1}/{len(lines)}\b',progress.inner_text()),('caption index',index,progress.inner_text())
+  assert page.locator('#speech').text_content()==lines[index]['text'],('caption content',index,lines[index]['key'],lines[index]['i'])
+  assert 'AUTO' in page.locator('#programme-status').inner_text()
+ # Precisely verify no early transition and each expected caption at its due
+ # time, including the last caption itself. One finite loop; no retries.
+ assert_caption(0)
+ for i,item in enumerate(lines):
+  now=page.evaluate('Date.now()')
+  page.clock.fast_forward(item['pace']-1)
+  assert page.evaluate('Date.now()')==now+item['pace']-1
+  assert_caption(i)
+  page.clock.fast_forward(1)
+  assert page.evaluate('Date.now()')==now+item['pace']
+  if i+1<len(lines):assert_caption(i+1)
+ print('Exact paused-clock scheduled captions:',len(lines))
  assert 'Programme ended' in page.locator('section h2').inner_text()
  page.clock.fast_forward(60000);assert 'Programme ended' in page.locator('section h2').inner_text()
  assert page.evaluate('playing===null && currentProgramme===null')
