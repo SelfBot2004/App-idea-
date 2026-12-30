@@ -6,9 +6,15 @@ const NightLife=(()=>{
   [3,3,2,3,6,3,1,3], [3,3,1,0,3,2,3,6], [3,4,3,2,3,1,6,3],
   [2,2,3,2,4,2,6,2], [2,2,2,6,2,2,1,2], [5,0,2,5,1,0,3,6],
   [1,1,2,6,1,5,1,3], [0,5,0,4,0,1,2,0], [5,5,2,4,5,3,6,5],
-  [1,4,0,2,1,3,6,5], [4,4,5,4,2,0,6,4], [0,0,2,5,0,3,4,0]
+  [1,4,0,2,1,3,6,5], [4,4,5,4,2,0,6,4], [0,0,2,5,0,3,4,0],
+  [9,9,10,9,11,9,8,10], [10,10,9,10,11,8,10,9], [11,11,8,11,9,10,11,8], [8,8,9,8,10,11,8,9]
  ]
- const work=[3,3,3,2,2,5,1,0,5,1,4,0]
+ const work=[3,3,3,2,2,5,1,0,5,1,4,0,9,10,11,8]
+ // Actual power-junction entrances coordinated with district layout. Four
+ // district offsets are separated by 20 s, longer than the 12 s transit.
+ const doors={9:[-6.4,3.5],10:[0,3.5],11:[6.4,3.5]}
+ const idleX=[-5.5,-1.8,1.8,5.5]
+ const districtIdle=i=>i>=12&&i<16?{x:idleX[i-12],z:-.9,walk:false,angle:0}:null
  const plans=[
   {id:'circle',name:'Bad Company support circle',venue:3,period:480000,offset:0,duration:175000},
   {id:'cafe',name:'Midnight café table',venue:2,period:360000,offset:30000,duration:160000},
@@ -24,18 +30,29 @@ const NightLife=(()=>{
  const bounded=(x,max=100)=>safe(x,0,max)
  function schedule(i,now,s=null){
   const p=pattern[i];if(!p)return null
-  const shifted=clock(now)+(i*7913)%SLOT,phase=Math.floor(shifted/SLOT),into=mod(shifted,SLOT),from=p[mod(phase-1,p.length)],to=p[mod(phase,p.length)]
+  const shifted=clock(now)+(i<12?(i*7913)%SLOT:4000+(i-12)*20000),phase=Math.floor(shifted/SLOT),into=mod(shifted,SLOT),from=p[mod(phase-1,p.length)],to=p[mod(phase,p.length)]
   const transit=from!==to&&into<TRANSIT
   const invite=s?.invite
   if(invite&&invite.i===i&&clock(now)>=invite.arrives&&clock(now)<invite.end&&s.lastSeen<invite.end)return {i,venue:6,from,to:6,transit:false,depart:invite.arrives,arrive:invite.arrives,next:invite.end,activity:'visiting Flat 07 by invitation'}
-  const activity=transit?(from===work[i]?'clocking off and commuting':'walking between venues'):to===work[i]?'on shift':to===6?'visiting Flat 07':to===2?'having a café break':to===3?'meeting neighbours':'off-duty social time'
-  return {i,venue:transit?-1:to,from,to,transit,depart:clock(now)-into,arrive:clock(now)-into+TRANSIT,next:clock(now)-into+SLOT,activity}
+  const activity=transit?(from===work[i]?'clocking off and commuting':'walking between venues'):to===work[i]?'on shift':to===6?'visiting Flat 07':to===2?'having a café break':to===3?'meeting neighbours':to===9?'relaxing after work':to===10?'watching the newsreel':to===11?'visiting the workshop':'off-duty social time'
+  return {i,venue:transit?(i<12?-1:8):to,from,to,transit,depart:clock(now)-into,arrive:clock(now)-into+TRANSIT,next:clock(now)-into+SLOT,activity}
  }
  function roster(area,now,s=null){return pattern.map((_,i)=>schedule(i,now,s)).filter(r=>r.venue===area)}
  function position(r,now){
   if(!r||!r.transit)return null
-  const f=Math.min(1,Math.max(0,(clock(now)-r.depart)/TRANSIT)),a=(r.from-3)*8,b=(r.to-3)*8,lane=.7+(r.i%4)*.62
-  const pts=[[0,a,-3.05],[.18,a,lane],[.82,b,lane],[1,b,-3.05]]
+  const f=Math.min(1,Math.max(0,(clock(now)-r.depart)/TRANSIT))
+  let pts
+  if(r.i>=12){
+   const idle=districtIdle(r.i);const [ax,az]=r.from===8?[idle.x,idle.z]:doors[r.from], [bx,bz]=r.to===8?[idle.x,idle.z]:doors[r.to]
+   // Stay on the verified central aisle (z=.4), and approach the actual portals.
+   const route=[[ax,az],[ax,.4],[bx,.4],[bx,bz]];const lengths=[];let total=0
+   for(let k=1;k<route.length;k++){total+=Math.hypot(route[k][0]-route[k-1][0],route[k][1]-route[k-1][1]);lengths.push(total)}
+   if(total<.001)return {x:ax,z:az,walk:false,angle:0}
+   pts=[[0,ax,az]];for(let k=1;k<route.length;k++)if(lengths[k-1]>pts.at(-1)[0]*total+1e-6)pts.push([lengths[k-1]/total,...route[k]])
+  }else{
+   const a=(r.from-3)*8,b=(r.to-3)*8,lane=.7+(r.i%4)*.62
+   pts=[[0,a,-3.05],[.18,a,lane],[.82,b,lane],[1,b,-3.05]]
+  }
   let k=1;while(k<pts.length-1&&f>pts[k][0])k++
   const [u,x,z]=pts[k-1],[v,y,w]=pts[k],d=(f-u)/(v-u)
   return {x:x+(y-x)*d,z:z+(w-z)*d,walk:true,angle:Math.atan2(y-x,w-z)}
@@ -109,6 +126,6 @@ const NightLife=(()=>{
   if(!event||event.cycle<=(s.eventLast[id]??-1))return false
   s.eventLast[id]=event.cycle;s.attended=Math.min(1e9,s.attended+1);s.recent.push({id,cycle:event.cycle,at:clock(now)});if(s.recent.length>32)s.recent.shift();return true
  }
- return Object.freeze({SLOT,DAY,TRANSIT,schedule,roster,position,agenda,state,advance,context,chat,attend,relation,invite,visitor,summary})
+ return Object.freeze({SLOT,DAY,TRANSIT,schedule,roster,position,agenda,state,advance,context,chat,attend,relation,invite,visitor,summary,districtIdle})
 })()
 if(typeof module!=='undefined'&&module.exports)module.exports=NightLife

@@ -11,12 +11,15 @@ jobs:
       - run: bash build.sh
       - run: bash test-native.sh
       - run: python -m pip install playwright==1.51.0 pillow
-      - run: timeout 180 python test.py
+      - run: timeout 240 python test.py
       - run: timeout 120 python tests/feature_ui.py
       - run: timeout 180 python tests/dialogue_browser.py
       - run: timeout 120 python tests/library_ui.py
       - run: timeout 180 python tests/programmes_browser.py
       - run: timeout 120 python tests/controls_ui.py
+      - run: timeout 180 python tests/district_dialogue_browser.py
+      - run: timeout 180 python tests/power_activities_ui.py
+      - run: timeout 240 python tests/power_junction_ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

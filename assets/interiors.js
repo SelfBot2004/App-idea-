@@ -142,7 +142,7 @@ function lounge(){
   }
  }
 }
-function architecture(){if(area===7)carriage();else if(area<0)hall();else lounge()}
+function architecture(){if(area>=8)powerArchitecture();else if(area===7)carriage();else if(area<0){hall();if(typeof powerGateInCommunity==='function')powerGateInCommunity()}else lounge()}
 
 // A two-place guest settee and low table replace the old single chair/table inside
 // the unchanged original Flat 07 obstacle [4.545,6.255] x [-1.35,.83].

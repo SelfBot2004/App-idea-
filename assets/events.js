@@ -60,6 +60,7 @@ function archive(){
   add('p',titles[i])
   keys.forEach(k=>btn((save.seen.includes(k)?'✓ ':'')+sceneNames[k],()=>line(k,0)))
  })
+ if(typeof districtArchiveButtons==='function')districtArchiveButtons()
  btn('Advice circle',ask)
 }
 function favourites(edit=false){

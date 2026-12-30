@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.add_init_script('''
  let localProfiles=Array.from({length:19},(_,i)=>({id:'rom'+i,title:'Cart '+String(i).padStart(2,'0'),file:'cart'+i+'.nes',system:'NES',emulator:i===16?'demo.emu':'',readable:i!==2,source:i===2?'folder':'document',handoff:i===4?'failed':'linked'}))
- localProfiles[1].title=localProfiles[0].title
+ localProfiles[1].title=localProfiles[0].title;localProfiles[0].header={format:'Game Boy Advance cartridge header',family:'Game Boy Advance',title:'Synthetic GBA',status:'Header consistency checks passed'};localProfiles[16].history=[{at:1730000000000,state:'chooser',message:'Chooser requested; game start not confirmed.'}]
  window.Station={profiles:()=>JSON.stringify(localProfiles),titles:()=>JSON.stringify({}),pick:()=>window.picked=true,pickFolder:()=>window.folder=true,play:id=>window.opened=id,playProfile:id=>window.preferred=id,apps:()=>JSON.stringify({'demo.app':'Mock app'}),launch:id=>window.launched=id,
  handlers:id=>JSON.stringify([{package:'demo.emu',label:'Demo emulator'}]),systems:()=>JSON.stringify(['Auto / unknown','NES','SNES']),
  updateProfile:(id,title,system,emulator)=>{let p=localProfiles.find(p=>p.id===id);Object.assign(p,{title,system,emulator});return true},
@@ -20,6 +20,10 @@ with sync_playwright() as pw:
  page.goto((P/'assets/index.html').as_uri())
  page.wait_for_function('typeof fixedScene!=="undefined"&&fixedScene&&hits.length>0')
  page.get_by_role('button',name='Games',exact=True).tap()
+ page.get_by_label('Platform filter').select_option('Game Boy Advance')
+ assert page.locator('.cabinet-library-row').count()==1
+ assert 'Last header: Game Boy Advance' in page.locator('.cabinet-library-row').inner_text()
+ page.get_by_label('Platform filter').select_option('')
  page.get_by_role('button',name='＋ Link ROM folder',exact=True).tap()
  assert page.evaluate('folder')
  page.get_by_role('button',name='＋ Link ROM',exact=True).tap()
@@ -42,7 +46,7 @@ with sync_playwright() as pw:
  page.get_by_role('button',name='Save profile').tap()
  assert page.locator('h2').inner_text()=='Changed title'
  page.get_by_role('button',name='Inspect local game graphics').tap()
- page.get_by_role('button',name='Read 16-byte header').tap()
+ page.get_by_role('button',name='Read local ROM header').tap()
  page.get_by_role('button',name='Preview first CHR bank (512 tiles)').tap()
  assert page.locator('section canvas').count()==2
  page.get_by_label('Tile region size').select_option('16')

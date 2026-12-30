@@ -9,12 +9,13 @@ const sessionProgrammes=Object.freeze([
  {id:'flat07',title:'A chair by the window',description:'The residents of Flat 07 share visits, small favours and the pleasures of being known by name.',keys:['sparekey','windowseat','apartmenttea','visitflat','bakers','raincheck','nameplate','quietclub']},
  {id:'club',title:'The long Thursday meeting',description:'Start with the awkward first meetings and stay for small victories, time off and the empty chair.',keys:['chairs','credit','breaks','knock','understudy','dayoff','quietwin','tinyvictory','emptychair']}
 ].map(q=>Object.freeze({...q,keys:Object.freeze(q.keys)})))
+function availableProgrammes(){return typeof districtProgrammes!=='undefined'?sessionProgrammes.concat(districtProgrammes):sessionProgrammes}
 function programmePlan(id){
- const p=sessionProgrammes.find(q=>q.id===id);if(!p)return null
+ const p=availableProgrammes().find(q=>q.id===id);if(!p)return null
  const tracks=[],lines=[]
  let total=0
  for(const key of p.keys){
-  const room=rooms.findIndex(r=>r.includes(key)),list=scripts[key]
+  const existing=rooms.findIndex(r=>r.includes(key)),room=existing>=0?existing:typeof districtSceneRoom==='function'?districtSceneRoom(key):-1,list=scripts[key]
   if(room<0||!Array.isArray(list)||!list.length||tracks.some(t=>t.key===key))return null
   const pace=room?5500:8000,chapter=tracks.length,start=total
   tracks.push({key,room,pace,start,count:list.length})
@@ -31,7 +32,7 @@ function programmeMenu(){
  currentProgramme=null
  panel('Extended sessions')
  add('p','Curated station stories. Choose to read at your pace or follow a timed programme. Auto stops at the last caption and pauses when the app is hidden.')
- for(const p of sessionProgrammes){
+ for(const p of availableProgrammes()){
   const plan=programmePlan(p.id);if(!plan)continue
   btn(p.title+' · '+programmeTime(plan.total),()=>programmeDetails(p.id))
   add('small',p.description)

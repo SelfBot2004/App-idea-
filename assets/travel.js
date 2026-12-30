@@ -8,7 +8,13 @@ const places=[
  {name:'Sound Booth',col:violet,action:'Import recordings',use:booth},
  {name:'Flat 07',col:sky,action:'Open journal',use:()=>journal()}
 ].map((p,i)=>({...p,x:(i-3)*8}))
-let area=-1,player={x:0,z:2.1},paths=[],target=null,heading=0,stride=0,speed=0,t=0,near=null
+// 7 remains the legacy Night Express. 8 is the new primary indoor power strip.
+places[8]={name:'Power Junction',col:ice,action:'Linked arcade machine sockets',use:library,x:26.3}
+places[9]={name:'Off-Duty Lounge',col:rose,action:'Night shift activities',x:-6.4,use:()=>powerRoomAction(9)}
+places[10]={name:'Newsreel Cinema',col:violet,action:'Original station newsreels',x:0,use:()=>powerRoomAction(10)}
+places[11]={name:'Maintenance Workshop',col:orange,action:'Signal and cable repair',x:6.4,use:()=>powerRoomAction(11)}
+let powerPage=0
+let area=8,player={x:0,z:1.25},paths=[],target=null,heading=0,stride=0,speed=0,t=0,near=null
 let points=[],walls=[],bounds,nav,actors=[],notifications=[],roms=[]
 let save={visits:[],coins:0,bests:0,coat:0,stamps:[],talks:{},quests:0,seen:[],pins:[],collected:[],zoom:0}
 try{Object.assign(save,JSON.parse(localStorage.night2||'{}'))}catch{}
@@ -29,13 +35,15 @@ function point(x,z,name,action,col=ice,reach=1.4,sign=1.5){
 function layout(){
  points=[];walls=[]
  bounds=area<0?[-28,28,-3.35,6.25]:[-7.7,7.7,-4.75,5.5]
+ if(area>=8){powerLayout();buildGrid();return}
  if(area===7){
   bounds=[-7.4,7.4,-1.4,2.89]
   point(0,2.64,'Arrive',arrive,cream,.96,.21)
   point(-4,.32,'Timetable',eventsMenu,ice,1,.4)
   point(4,.32,'Night book',journal,ice,1,.4)
  }else if(area<0){
-  places.forEach((p,i)=>point(p.x,-3.12,p.name,()=>travel(i),p.col,1.55,3.4))
+  places.slice(0,7).forEach((p,i)=>point(p.x,-3.12,p.name,()=>travel(i),p.col,1.55,3.4))
+  point(26.3,1.2,'Power Junction',()=>travel(8),ice,1.15,1.7)
   point(-21.52,-3.12,'Night Gazette',gazette,cream,1.02,1.7)
   for(let a=-28;a<=28;a+=8){
    wall(a,-1.61,[-4,12,-20,28].includes(a)?1.84:.5,[-4,12,-20,28].includes(a)?1.84:.5)
@@ -133,11 +141,14 @@ function walkTo(p,activate=true){
 function travel(next,arrival=null){
  if(dlg.open)back()
  let old=area;journey=null;$('#leave').textContent='Exit';area=next;halt();release()
- player={x:area<0?(arrival??places[old]?.x??0):0,z:area<0?-2.14:3.36}
- heading=area<0?0:pi
+ if(area===8)player={x:old>8?places[old].x:0,z:old>8?2.7:1.25}
+ else if(area<0)player={x:arrival??(old>=8?26.3:places[old]?.x??0),z:old>=8?1.2:-2.14}
+ else player={x:0,z:3.36}
+ heading=area<0||area===8?0:pi
  layout();bake();camera(1);populate()
  $('#where').textContent=next<0?'Central':places[next].name
  $('#leave').hidden=next<0
+ $('#leave').textContent=next===8?'Community':next>8?'Junction':'Exit'
  $('#fade').animate([{opacity:.85},{opacity:0}],{duration:310})
  if(next>=0&&!save.visits.includes(next)){
   save.visits.push(next);award('room'+next,places[next].name+' discovered',2)
@@ -145,10 +156,11 @@ function travel(next,arrival=null){
 }
 function camera(blend){
  const zoom=save.zoom
- view.back=(area<0?10.75:10.35)-zoom*1.25
- view.height=(area<0?4.91:5.16)-zoom*.27
- view.tilt=area<0?.286:.32
- const x=area<0?player.x:player.x*.85,z=area<0?limit(player.z-.65,-1.85,3.22):limit(player.z-.71,-2.6,2.15)
+ const corridor=area<0||area===8
+ view.back=(corridor?10.75:10.35)-zoom*1.25
+ view.height=(corridor?4.91:5.16)-zoom*.27
+ view.tilt=corridor?.286:.32
+ const x=corridor?player.x:player.x*.85,z=corridor?limit(player.z-.65,-1.85,3.22):limit(player.z-.71,-2.6,2.15)
  view.x+=(x-view.x)*blend;view.z+=(z-view.z)*blend
 }
 function move(dt,dx,dz,run){
@@ -173,3 +185,51 @@ function move(dt,dx,dz,run){
  stride+=speed*4.7;heading=Math.atan2(dx,dz)
 }
 
+
+// Power Junction uses real linked cabinet IDs, not fabricated game destinations.
+function leaveArea(){
+ if(journey){arrive();return}
+ if(area>8)travel(8)
+ else if(area===8)travel(-1,26.3)
+ else if(area>=0)travel(-1)
+}
+function refreshPowerVisuals(){
+ if(area!==8||!fixedScene)return
+ const max=Math.max(0,Math.ceil(roms.length/8)-1)
+ powerPage=Math.max(0,Math.min(powerPage,max))
+ // Library refresh may happen with an open panel or active route. Rebuild all
+ // socket points for the actual current bank without moving the player.
+ if(target&&Number.isInteger(target.socketSlot))halt()
+ layout();bake();choose()
+}
+function powerBankNext(){
+ const pages=Math.max(1,Math.ceil(roms.length/8))
+ if(pages<=1){library();return}
+ powerPage=(powerPage+1)%pages;halt();layout();bake();choose();note('Socket bank '+(powerPage+1)+' / '+pages)
+}
+function locatePowerCabinet(id){
+ const i=roms.findIndex(q=>q[0]===id)
+ if(i<0){note('Cabinet missing. Refresh your game library.');return}
+ powerPage=Math.floor(i/8);travel(8)
+ const p=points.find(q=>q.romId===id)
+ if(p)walkTo(p);else note('Socket unavailable. Open the game library.')
+}
+// A short, skippable, in-world cable trip ends at the cabinet's real launch
+// panel. The player must still explicitly choose an Android emulator handoff.
+function enterPowerSocket(id,name){
+ if(!roms.some(q=>q[0]===id)){note('This socket is no longer linked.');return library()}
+ panel('Through the cord')
+ const current=token
+ add('p','Routing through the indoor power strip to '+name+'.')
+ const track=add('div','');track.style.cssText='height:16px;border-radius:10px;background:#0c1029;border:1px solid #686d90;overflow:hidden;margin:16px 0'
+ const pulse=add('div','',track);pulse.style.cssText='width:24%;height:100%;border-radius:10px;background:linear-gradient(90deg,#83ffda,#d2b5ff);box-shadow:0 0 16px #83ffda'
+ if(typeof pulse.animate==='function')pulse.animate([{transform:'translateX(-24%)'},{transform:'translateX(420%)'}],{duration:850,fill:'forwards',easing:'ease-in-out'})
+ let completed=false
+ function finish(){
+  if(completed||token!==current||!dlg.open||document.hidden)return
+  completed=true;clearTimeout(active);game(id,name)
+ }
+ btn('Skip to cabinet',finish).className='go'
+ btn('Return to junction',back)
+ active=setTimeout(finish,850)
+}

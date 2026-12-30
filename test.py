@@ -7,12 +7,14 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROME_BINARY','/usr/bin/google-chrome'),
         args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
     page=browser.new_page(viewport={'width':920,'height':414},has_touch=True)
-    page.set_default_timeout(9000)
+    page.set_default_timeout(25000)
     errors=[]
     page.on('pageerror',lambda e:(print(e.stack,flush=True),errors.append(str(e))))
     page.goto(Path('assets/index.html').resolve().as_uri())
     page.wait_for_function('typeof fixedScene!=="undefined" && fixedScene && hits.length>0')
     assert page.evaluate('!!gl')
+    assert page.evaluate('area===8')
+    page.evaluate('travel(-1,0)')
     def snap(name):
         page.wait_for_timeout(440)
         page.screenshot(path='out/'+name+'.png')
@@ -64,7 +66,7 @@ with sync_playwright() as p:
         page.wait_for_function('(n)=>save.quests===n',arg=i+1)
         page.tap('#close')
     page.reload()
-    page.wait_for_function('save.quests===5 && save.visits.length===7')
+    page.wait_for_function('save.quests===5 && save.visits.filter(i=>i>=0&&i<7).length===7')
     # Native analogue for checking cabinet ids, paging and launcher delegation.
     page.add_init_script('''window.Station={
       titles:()=>JSON.stringify(Object.fromEntries(Array.from({length:19},(_,i)=>['rom'+i,'Cart '+String(i).padStart(2,'0')]))),

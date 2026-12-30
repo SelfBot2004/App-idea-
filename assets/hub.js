@@ -43,7 +43,7 @@ function stop(){
  stage=null;lastRadio=null
  token++;clearTimeout(active);if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
 }
-function back(){if(dlg.open){if(typeof cabinetResetMedia==='function')cabinetResetMedia();if(body.dataset)delete body.dataset.cabinetPanel;stop();dlg.close();body.replaceChildren()}else if(target||paths.length)halt();else if(journey)arrive();else if(area>=0)travel(-1)}
+function back(){if(dlg.open){if(typeof cabinetResetMedia==='function')cabinetResetMedia();if(body.dataset)delete body.dataset.cabinetPanel;stop();dlg.close();body.replaceChildren()}else if(target||paths.length)halt();else if(journey)arrive();else if(area>=0)leaveArea()}
 dlg.oncancel=e=>{e.preventDefault();back()}
 function add(tag,s,root=body){let e=document.createElement(tag);e.textContent=s;root.append(e);return e}
 function btn(s,fn){let e=add('button',s);e.onclick=fn;return e}
@@ -80,6 +80,7 @@ function eventsMenu(){
  btn('Walk there',()=>visit(i?2:3));btn('Listen live',()=>join(i))
  })
  if(typeof appendLifeAgenda==='function')appendLifeAgenda()
+ if(area>=8&&typeof appendDistrictSessions==='function')appendDistrictSessions(area)
  btn('Ask the group',ask);btn('Extended sessions',programmeMenu);btn('All sessions',archive);btn('Night Gazette',gazette)
 }
 function join(room){
@@ -92,10 +93,10 @@ function line(key,i,room=null,remaining=0,programme=null){
  panel(live?titles[room]:'After hours');lastRadio=room
  let surface=add('canvas','');surface.width=206;surface.height=60
  surface.style.cssText='position:static;width:100%;height:min(20vh,132px);object-fit:contain'
- stage=[surface,+raw[0],[...new Set(list.map(v=>+v[0]))]]
+ stage=[surface,parseInt(raw[0],36),[...new Set(list.map(v=>parseInt(v[0],36)))]]
  meeting()
  let current=token
- add('b',cast[+raw[0]].toUpperCase()+'  /  '+(live?'LIVE':'TAKE '+(i+1)+' OF '+list.length))
+ add('b',cast[parseInt(raw[0],36)].toUpperCase()+'  /  '+(live?'LIVE':'TAKE '+(i+1)+' OF '+list.length))
  add('p',raw.slice(1)).id='speech'
  let status=add('small',(sceneNames[key]||'Advice')+' · CAPTIONS')
  add('br','')
@@ -107,7 +108,8 @@ function line(key,i,room=null,remaining=0,programme=null){
  if(i+1<list.length)btn('Next →',()=>line(key,i+1)).className='go'
  else if(advice[key]){
  let a=advice[key];btn(a[1],()=>line(a[2],0));btn(a[3],()=>line(a[4],0))
- }else{btn('Another topic',ask);btn('Back to live',()=>join(rooms[1].includes(key)?1:0))}
+ }else if(typeof districtScenePlace==='function'&&districtScenePlace(key)!==null){btn('Back to local stories',()=>districtSessions(districtScenePlace(key)))}
+ else{btn('Another topic',ask);btn('Back to live',()=>join(rooms[1].includes(key)?1:0))}
  }
  if(db){
  let r=db.transaction('clips').objectStore('clips').get(id)
@@ -169,6 +171,6 @@ function booth(){
  }
  for(let k in scripts){
  let d=add('details','');add('summary',k+' · '+scripts[k].length+' lines',d)
- scripts[k].forEach((s,i)=>add('p',k+'-'+i+' / '+cast[s[0]]+' — '+s.slice(1),d))
+ scripts[k].forEach((s,i)=>add('p',k+'-'+i+' / '+cast[parseInt(s[0],36)]+' — '+s.slice(1),d))
  }
 }

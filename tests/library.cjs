@@ -27,14 +27,22 @@ const env={native,body:root,dlg:dialog,window:{},document:{contains:()=>true},UR
 ctx=vm.createContext(env);vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/library.js'),'utf8'),ctx)
 const run=s=>vm.runInContext(s,ctx),find=(name,tag='button')=>flatten(root).find(e=>e.tag===tag&&e.textContent===name)
 const click=(name)=>{let e=find(name);ok(!!e,'missing '+name);ok(!e.disabled);e.onclick();return e}
-run('library()');click('＋ Link ROM folder');ok(state.folder);click('＋ Link ROM');ok(state.picked)
+env.locatePowerCabinet=id=>state.socket=id
+env.refreshPowerVisuals=()=>{state.powerRefresh=(state.powerRefresh||0)+1}
+// The actual power room update reacts to a changed cabinet list, not repeated reads.
+run('area=8;roms=[];refresh();refresh()');ok(state.powerRefresh===1)
+run('area=0;library()');click('Locate socket');ok(state.socket==='rom0')
+data[0].header={format:'Game Boy Advance cartridge header',family:'Game Boy Advance',title:'Synthetic GBA',status:'Header consistency checks passed'}
+run('library()');let pf=flatten(root).find(e=>e['aria-label']==='Platform filter');pf.value='Game Boy Advance';pf.onchange()
+ok(flatten(root).filter(e=>e.className==='cabinet-library-row').length===1);pf.value='';pf.onchange()
+click('＋ Link ROM folder');ok(state.folder);click('＋ Link ROM');ok(state.picked)
 ok(run('new Set(roms.map(r=>r[1])).size===19'))
 click('Cart 02');ok(find('Open with…').disabled);click('Relink document to restore access');ok(state.relinked==='rom2')
 click('All cabinets');click('Cart 16');click('Play with Demo emulator');ok(state.preferred==='rom16');click('Open with…');ok(state.opened==='rom16')
 click('Edit cabinet profile');let input=flatten(root).find(e=>e['aria-label']==='Cabinet title');input.value='Changed title'
 flatten(root).find(e=>e['aria-label']==='Platform label').value='SNES';flatten(root).find(e=>e['aria-label']==='Preferred file handler').value=''
 click('Save profile');ok(find('Changed title','h2'));ok(data[16].title==='Changed title'&&data[16].system==='SNES'&&data[16].emulator==='')
-click('Inspect local game graphics');click('Read 16-byte header');click('Preview first CHR bank (512 tiles)');ok(flatten(root).some(e=>e.tag==='canvas'));click('Back to cabinet')
+click('Inspect local game graphics');click('Read local ROM header');click('Preview first CHR bank (512 tiles)');ok(flatten(root).some(e=>e.tag==='canvas'));click('Back to cabinet')
 click('Local sprite / voice pack');ok(run('cabinetPackManifest({schema:1,sprites:[{id:"one",file:"one.png"}],voiceClips:[{id:"two",file:"two.ogg"}]}).sprites.length===1'))
 for(let file of ['../asset.png','https://example.com/a.png','x.exe','..\\bad.png']){
  try{run('cabinetPackManifest({schema:1,sprites:[{id:"x",file:'+JSON.stringify(file)+'}]})');throw Error('unexpected manifest acceptance')}catch(e){ok(!e.message.includes('unexpected'))}

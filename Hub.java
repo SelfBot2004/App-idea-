@@ -234,7 +234,7 @@ public class Hub extends Activity {
   String id=match==null?stableId(docKey(u)):match;
   JSONObject p=before==null?fresh(u,name,type,id):before;
   Uri oldUri=Uri.parse(p.optString("uri")),oldTree=Uri.parse(p.optString("tree"));
-  put(p,"uri",u.toString());put(p,"tree",tree.toString());put(p,"file",name);put(p,"mime",safeMime(type));put(p,"handoff","linked");put(p,"handoffMessage","");
+  put(p,"uri",u.toString());put(p,"tree",tree.toString());put(p,"file",name);put(p,"mime",safeMime(type));put(p,"handoff","linked");put(p,"handoffMessage","");p.remove("header");
   if(!p.optString("emulator").isEmpty()&&!canHandle(p,p.optString("emulator")))put(p,"emulator","");
   if(!persist(p))return false;
   if(!oldUri.equals(u))release(oldUri);
@@ -306,7 +306,7 @@ public class Hub extends Activity {
   JSONObject p=before!=null?before:profile(id);
   if(p==null)p=fresh(u,name,mime,id);
   Uri prev=Uri.parse(p.optString("uri")),prevTree=Uri.parse(p.optString("tree"));
-  put(p,"uri",u.toString());put(p,"tree","");put(p,"file",name);put(p,"mime",mime);put(p,"handoff","linked");put(p,"handoffMessage","");
+  put(p,"uri",u.toString());put(p,"tree","");put(p,"file",name);put(p,"mime",mime);put(p,"handoff","linked");put(p,"handoffMessage","");p.remove("header");
   // A relink retains user title/system but clears explicit handler if it no longer accepts the new file.
   if(replace!=null&&!p.optString("emulator").isEmpty()&&!canHandle(p,p.optString("emulator")))put(p,"emulator","");
   if(!persist(p)){if(!prior)release(u);return "could not save cabinet profile";}
@@ -342,7 +342,7 @@ public class Hub extends Activity {
   for(String k:games.getAll().keySet()){
    JSONObject p=profile(k);if(p==null)continue;JSONObject safe=new JSONObject();
    for(String field:new String[]{"id","file","title","mime","system","emulator","handoff","handoffMessage"})put(safe,field,p.optString(field));
-   put(safe,"readable",profileRead(p,grants));put(safe,"source",p.optString("tree").isEmpty()?"document":"folder");list.put(safe);
+   put(safe,"readable",profileRead(p,grants));put(safe,"source",p.optString("tree").isEmpty()?"document":"folder");if(p.optJSONObject("header")!=null)put(safe,"header",p.optJSONObject("header"));if(p.optJSONArray("history")!=null)put(safe,"history",p.optJSONArray("history"));list.put(safe);
   }
   return list.toString();
  }
@@ -385,7 +385,13 @@ public class Hub extends Activity {
  }
  @JavascriptInterface public void play(String id){openRom(id,false);}
  @JavascriptInterface public void playProfile(String id){openRom(id,true);}
- private synchronized void handoff(String id,String state,String msg){JSONObject p=profile(id);if(p!=null){put(p,"handoff",state);put(p,"handoffMessage",msg);persist(p);}}
+ private synchronized void handoff(String id,String state,String msg){
+  JSONObject p=profile(id);if(p==null)return;put(p,"handoff",state);put(p,"handoffMessage",msg);
+  JSONArray old=p.optJSONArray("history"),history=new JSONArray();JSONObject event=new JSONObject();
+  put(event,"at",System.currentTimeMillis());put(event,"state",state);put(event,"message",msg);history.put(event);
+  if(old!=null)for(int i=0;i<Math.min(old.length(),11);i++){JSONObject item=old.optJSONObject(i);if(item!=null)history.put(item);}
+  put(p,"history",history);persist(p);
+ }
  private void launchError(String id,String msg){handoff(id,"failed",msg);report(msg,"error");}
  private void openRom(String id,boolean preferred){runOnUiThread(()->{
   JSONObject p=profile(id);if(p==null){report("Cabinet not found.","error");return;}
@@ -428,15 +434,125 @@ public class Hub extends Activity {
    }return out;
   }
  }
+ // Local header identification only. Bounded prefix; neither executable validation nor
+ // authentication. No Nintendo logo copies or commercial ROM data bundled.
+ static final class RomHeader {
+  static final int LIMIT=0x10200; // conventional LoROM/HiROM with optional 512-byte copier prefix
+  static byte[] prefix(InputStream in)throws IOException{
+   ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];
+   while(out.size()<LIMIT){int n=in.read(b,0,Math.min(b.length,LIMIT-out.size()));if(n<0)break;if(n==0){int v=in.read();if(v<0)break;out.write(v);}else out.write(b,0,n);}
+   return out.toByteArray();
+  }
+  static int u(byte[] b,int i){return b[i]&255;}
+  static int le16(byte[] b,int i){return u(b,i)+(u(b,i+1)<<8);}
+  static long be32(byte[] b,int i){return ((long)u(b,i)<<24)|((long)u(b,i+1)<<16)|((long)u(b,i+2)<<8)|u(b,i+3);}
+  static String ascii(byte[] b,int off,int len){
+   StringBuilder s=new StringBuilder();boolean meaningful=false;
+   for(int i=off;i<off+len;i++){int c=u(b,i);if(c==0){for(int j=i+1;j<off+len;j++)if(u(b,j)!=0&&u(b,j)!=32)return "";break;}
+    if(c<32||c>126)return "";s.append((char)c);if(c!=32)meaningful=true;}
+   return meaningful?s.toString().trim():"";
+  }
+  static boolean textCode(String s,int length){return s.length()==length&&s.matches("[A-Z0-9]+");}
+  static class Match {
+   String format,family,status,title="",product="",region="",detail="",reason="";
+   boolean canPreview;
+   Match(String f,String g,String c){format=f;family=g;status=c;}
+  }
+  static Match gba(byte[] b){
+   if(b.length<0xc0||u(b,0xb2)!=0x96||u(b,0xb3)!=0)return null;
+   for(int i=0xb5;i<=0xbb;i++)if(u(b,i)!=0)return null;
+   if(u(b,0xbe)!=0||u(b,0xbf)!=0)return null;
+   int sum=0x19;for(int i=0xa0;i<=0xbc;i++)sum+=u(b,i);
+   if(((-sum)&255)!=u(b,0xbd))return null;
+   String title=ascii(b,0xa0,12),code=ascii(b,0xac,4),maker=ascii(b,0xb0,2);
+   if(title.isEmpty()||!textCode(code,4)||!textCode(maker,2))return null;
+   Match m=new Match("Game Boy Advance cartridge header","Game Boy Advance","Header consistency checks passed");
+   m.title=title;m.product=code;m.region=regionCode(code.charAt(3));
+   m.detail="Fixed byte 96h, reserved fields, title/product/maker fields and 8-bit header checksum agree. Maker "+maker+". Logo and complete ROM checksum not authenticated.";
+   m.reason="GBA graphics addresses vary by title. No generic sprite extraction is available.";return m;
+  }
+  static String regionCode(char c){
+   switch(c){case 'J':return "J · Japan code";case 'E':return "E · North America code";case 'P':return "P · Europe code";case 'D':return "D · German code";case 'F':return "F · French code";case 'I':return "I · Italian code";case 'S':return "S · Spanish code";case 'K':return "K · Korean code";case 'U':return "U · Australian code";default:return c+" · unclassified product suffix";}
+  }
+  static Match gb(byte[] b,long size){
+   if(b.length<0x150)return null;
+   int ck=0;for(int i=0x134;i<=0x14c;i++)ck=(ck-u(b,i)-1)&255;
+   if(ck!=u(b,0x14d))return null;
+   int flag=u(b,0x143),rom=u(b,0x148),dest=u(b,0x14a),cgb=(flag==0x80||flag==0xc0)?flag:0;
+   if(dest>1||!(rom<=8||rom==0x52||rom==0x53||rom==0x54))return null;
+   // CGB title and manufacturer fields overlap; report conservative 11-character title.
+   String title=ascii(b,0x134,cgb!=0?11:16);if(title.isEmpty())return null;
+   long expected=rom<=8?(32768L<<rom):rom==0x52?72*16384L:rom==0x53?80*16384L:96*16384L;
+   if(size>=0&&size<expected)return null;
+   Match m=new Match(cgb!=0?"Game Boy Color cartridge header":"Game Boy cartridge header",cgb!=0?"Game Boy Color":"Game Boy","Header consistency checks passed");
+   m.title=title;m.region=dest==0?"0 · Japanese destination field":"1 · non-Japanese destination field";
+   m.detail="8-bit header checksum and destination/ROM size fields agree. Declared ROM "+expected+" bytes. CGB flag "+Integer.toHexString(flag)+ "h; logo/global checksum not authenticated.";
+   m.reason="GB/GBC graphics data locations are game-specific; no generic extraction.";return m;
+  }
+  static Match genesis(byte[] b,long size){
+   if(b.length<0x200)return null;
+   String marker=ascii(b,0x100,16);if(!marker.equals("SEGA MEGA DRIVE")&&!marker.equals("SEGA GENESIS"))return null;
+   String domestic=ascii(b,0x120,48),international=ascii(b,0x150,48),product=ascii(b,0x180,14);
+   long start=be32(b,0x1a0),end=be32(b,0x1a4);
+   if((domestic.isEmpty()&&international.isEmpty())||product.isEmpty()||start!=0||end<0x1ff||end>0x0fffffffL||(size>=0&&end+1>size))return null;
+   Match m=new Match("Mega Drive / Genesis cartridge header","Mega Drive / Genesis","Header structure checks passed");
+   m.title=international.isEmpty()?domestic:international;m.product=product;m.region=ascii(b,0x1f0,16);
+   m.detail=marker+" system marker, printable title/product and conventional ROM address range 0–"+Long.toHexString(end)+"h. Declared checksum "+Integer.toHexString(u(b,0x18e)*256+u(b,0x18f))+"h not recomputed.";
+   m.reason="Graphics data can be compressed or game-specific. No generic sprite extraction.";return m;
+  }
+  static Match snes(byte[] b,int offset,boolean hi,long size){
+   if(offset+64>b.length)return null;
+   String title=ascii(b,offset,21);if(title.isEmpty())return null;
+   int map=u(b,offset+0x15),rom=u(b,offset+0x17),region=u(b,offset+0x19),complement=le16(b,offset+0x1c),checksum=le16(b,offset+0x1e),reset=le16(b,offset+0x3c);
+   if(hi?(map!=0x21&&map!=0x31):(map!=0x20&&map!=0x30))return null;
+   if(rom<7||rom>14||region>0x14||reset<0x8000||(complement^checksum)!=0xffff||checksum==0||checksum==0xffff)return null;
+   int copier=(offset==0x81c0||offset==0x101c0)?512:0;
+   if(size>=0&&(size<offset+64||(size-copier)%1024!=0))return null;
+   Match m=new Match("SNES "+(hi?"HiROM":"LoROM")+(copier==512?" · possible copier prefix":""),"SNES","Heuristic header candidate (not conclusive)");
+   m.title=title;m.region=Integer.toString(region)+" · raw region field";
+   m.detail="Printable title, conventional map byte "+Integer.toHexString(map)+"h, header checksum/complement pair and reset vector agree at file offset "+Integer.toHexString(offset)+"h. Full checksum not recomputed.";
+   m.reason="SNES mapper and asset layouts vary. No generic sprite extraction.";return m;
+  }
+  static Match inspect(byte[] b,long size){
+   List<Match> matches=new ArrayList<>();
+   if(b.length>=16&&b[0]=='N'&&b[1]=='E'&&b[2]=='S'&&b[3]==26){
+    byte[] h=Arrays.copyOf(b,16);Match m=new Match(NesVisual.classic(h)?"Classic iNES":"NES header variant (unsupported)","NES","Header marker found");
+    if(NesVisual.classic(h)){
+     int prg=u(h,4),chr=u(h,5);long total=16L+((h[6]&4)!=0?512:0)+prg*16384L+chr*8192L;
+     m.detail="iNES marker; "+prg+" PRG and "+chr+" CHR bank(s). Full game validity not checked.";
+     if(prg==0||(size>=0&&size<total)){m.status="Inconsistent or truncated iNES header";m.reason="Declared classic iNES bank sizes are invalid or exceed the document.";}
+     else{try{NesVisual.chrStart(h);m.canPreview=true;m.status="Classic header and bank declarations";}catch(IOException e){m.reason=e.getMessage();}}
+    }else m.reason="Extended iNES/NES 2.0 variants are not decoded by the tile preview.";
+    matches.add(m);
+   }
+   for(Match m:new Match[]{gba(b),gb(b,size),genesis(b,size),snes(b,0x7fc0,false,size),snes(b,0xffc0,true,size),snes(b,0x81c0,false,size),snes(b,0x101c0,true,size)})if(m!=null)matches.add(m);
+   if(matches.size()==1)return matches.get(0);
+   if(matches.size()>1){
+    Match m=new Match("Ambiguous cartridge header","Auto / unknown","Multiple header candidates");
+    StringBuilder d=new StringBuilder();for(Match hit:matches){if(d.length()>0)d.append("; ");d.append(hit.format);}m.detail=d.toString();m.reason="No extraction or automatic platform label from ambiguous headers.";return m;
+   }
+   Match m=new Match("Unknown / unsupported header","Auto / unknown","No supported header match");
+   if(b.length>=4&&b[0]=='P'&&b[1]=='K'&&(b[2]==3||b[2]==5||b[2]==7)){m.format="ZIP archive (not opened)";m.reason="Select an individual game document for inspection.";}
+   else if(b.length>=6&&u(b,0)==0x37&&u(b,1)==0x7a&&u(b,2)==0xbc&&u(b,3)==0xaf&&u(b,4)==0x27&&u(b,5)==0x1c){m.format="7z archive (not opened)";m.reason="Select an individual game document for inspection.";}
+   else m.reason="Filename extensions are not proof of format. This bounded reader supports conventional iNES, GB/GBC, GBA, Mega Drive/Genesis and common SNES header candidates only.";
+   return m;
+  }
+ }
+ private long documentSize(Uri u){
+  try(Cursor c=getContentResolver().query(u,new String[]{OpenableColumns.SIZE},null,null,null)){
+   if(c!=null&&c.moveToFirst()&&!c.isNull(0)){long n=c.getLong(0);if(n>=0)return n;}
+  }catch(RuntimeException ignored){}return -1;
+ }
  @JavascriptInterface public String inspectVisual(String id){
   JSONObject p=profile(id),result=new JSONObject();
   if(p==null||!profileRead(p)){put(result,"error","Document grant unavailable");return result.toString();}
-  try(InputStream in=getContentResolver().openInputStream(Uri.parse(p.optString("uri")))){
+  Uri u=Uri.parse(p.optString("uri"));
+  try(InputStream in=getContentResolver().openInputStream(u)){
    if(in==null)throw new IOException("Provider returned no stream");
-   byte[] h=NesVisual.readExact(in,16);
-   put(result,"format",NesVisual.classic(h)?"Classic iNES":"Unknown / unsupported header");
-   try{NesVisual.chrStart(h);put(result,"canPreview",true);}
-   catch(IOException e){put(result,"canPreview",false);put(result,"reason",e.getMessage());}
+   long size=documentSize(u);byte[] prefix=RomHeader.prefix(in);if(size<prefix.length)size=-1;if(size<0&&prefix.length<RomHeader.LIMIT)size=prefix.length;
+   RomHeader.Match m=RomHeader.inspect(prefix,size);
+   put(result,"format",m.format);put(result,"family",m.family);put(result,"status",m.status);put(result,"title",m.title);put(result,"product",m.product);put(result,"region",m.region);put(result,"detail",m.detail);put(result,"canPreview",m.canPreview);put(result,"reason",m.reason);put(result,"prefixBytes",prefix.length);put(result,"size",size);put(result,"at",System.currentTimeMillis());
+   synchronized(this){JSONObject current=profile(id);if(current!=null&&current.optString("uri").equals(u.toString())){put(current,"header",result);persist(current);}}
   }catch(IOException|RuntimeException e){put(result,"error","Unable to read header; check document access.");}
   return result.toString();
  }

@@ -141,7 +141,7 @@ function shimmer(){
   }
  }
  if(area<0){
-  for(let p of places){
+  for(let p of places.slice(0,7)){
    let d=Math.min(dist(player,{x:p.x,z:-3.16}),...actors.map(a=>Math.hypot(p.x-a.x,-3.16-a.z)))
    let gap=limit((1.74-d)/1.3,0,1)
    rect(p.x,.08,-4.46,2.1,2.59,'#563553','#ffe6a6')

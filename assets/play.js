@@ -3,12 +3,25 @@ let hits=[],stick=[0,0],keys=new Set(),prior=[],last=0,frameTime=0,buttonTime=0
 const PAD_DEADZONE=.18;let padOwner=null,padMoveArmed=true,padActionsArmed=true,padMenuArmed=true,wasModal=false,joystickPointer=null
 const nativePads=new Map()
 function visit(i){
+ if(i===8){if(area===8){back();return}if(area>8){travel(8);return}
+  if(area>=0)travel(-1)
+  let gate=points.find(p=>p.name==='Power Junction');if(gate)walkTo(gate);return}
+ if(i>8){
+  if(area===i){back();walkTo(points[1]);return}
+  const finish=()=>{travel(8);let q=points.find(p=>p.venueId===i||p.name===places[i].name);if(q)walkTo(q)}
+  if(area===8){let q=points.find(p=>p.venueId===i||p.name===places[i].name);if(q)walkTo(q)}
+  else if(area>8)finish()
+  else{if(area>=0)travel(-1);let gate=points.find(p=>p.name==='Power Junction');if(gate)walkTo({...gate,action:finish})}
+  return
+ }
  if(area===i){back();walkTo(points[1]);return}
+ if(area===8){const gate=points.find(p=>p.name==='Community'||p.venueId===-1)
+  if(gate){walkTo({...gate,action:()=>{travel(-1,26.3);walkTo(points[i])}});return}}
  if(area>=0)travel(-1)
  walkTo(points[i])
 }
 function mapMenu(){
- panel('Central Station')
+ panel('Arcade network')
  let m=add('div','');m.id='roomMap'
  places.forEach((p,i)=>{
   let el=add('button',p.name,m);el.style.setProperty('--accent',p.col)
@@ -17,8 +30,8 @@ function mapMenu(){
    btn('Walk there',()=>visit(i));btn('Express',()=>travel(i)).className='go'
    btn('Back to map',mapMenu)}
  })
- let home=add('button','Central',m);home.onclick=()=>travel(-1,0)
- add('p',save.visits.length+'/7 visited   ·   '+save.coins+' tickets   ·   '+save.collected.length+' flowers')
+ let home=add('button','Community station',m);home.onclick=()=>travel(-1,0)
+ add('p',save.visits.length+'/'+places.filter(Boolean).length+' visited   ·   '+save.coins+' tickets   ·   '+save.collected.length+' flowers')
  btn('Night book',journal);btn('Favourites',()=>favourites())
  btn(save.zoom?'Wider view':'Closer view',()=>{save.zoom=save.zoom?0:1;persist();back()})
  btn('Controls',()=>{panel('Getting around');add('p','Use the stick or tap the floor. Tap signs and neighbours to walk over. The express pads open the map. Select a venue for a walk or an instant ride.');add('p','Controller: left stick / D-pad to walk, A interact, B back, Y map, hold X to run. D-pad moves between visible menu items; left/right changes a focused option list. A selects. Touch overrides the stick. Keyboard: WASD, Enter, Escape and M.')})
@@ -50,7 +63,7 @@ function badge(u,v,str,col,selected){
 function chatter(){
  if(area!==3&&area!==2)return
  const s=slot(area===3?0:1),raw=scripts[s.key][s.index]
- const a=actors.find(p=>p.i===+raw[0])
+ const a=actors.find(p=>p.i===parseInt(raw[0],36))
  if(!a||dist(a,player)>6.2)return
  const [u,v,k]=projectFloor(a.x,a.z)
  if(u<0||u>width||v<height*.27||v>height)return
@@ -79,6 +92,20 @@ function paintMarkers(){
   const [u,v,k]=projectFloor(p.x,p.z)
   let active=target===p||near===p,door=area<0&&p.z<0&&places.some(q=>q.name===p.name&&q.x===p.x)
   if(u<-k*2.4||u>width+k*2.4||v>height*1.2)continue
+  if(area===8&&Number.isInteger(p.socketSlot)){
+   // Physical outlet faces are the hit targets, not a row of overlapping names.
+   // Each has its own projected 2.08m-wide panel and non-overlapping floor ring.
+   if(gl){
+    const corners=[project(p.x-1.04,.24,-3.60),project(p.x+1.04,.24,-3.60),project(p.x-1.04,3.54,-3.60),project(p.x+1.04,3.54,-3.60)]
+    hits.push([Math.min(...corners.map(q=>q[0])),Math.min(...corners.map(q=>q[1])),Math.max(...corners.map(q=>q[0])),Math.max(...corners.map(q=>q[1])),p])
+    hits.push([u-k*.48,v-k*.32,u+k*.48,v+k*.35,p])
+    if(active){let r=badge(u,v+k*.37,p.name,p.col,true);hits.push([...r,p])}
+   }else{
+    let text=active?p.name:'Port '+(powerPage*8+p.socketSlot+1)
+    let r=badge(u,v-.55*k,text,p.col,active);hits.push([...r,p],[u-k*.46,v-k*.3,u+k*.46,v+k*.3,p])
+   }
+   continue
+  }
   if(door&&gl){
    let top=project(p.x,3.96,-4.27)[1]
    hits.push([u-k*3.14,top,u+k*3.14,v,p])
@@ -87,7 +114,7 @@ function paintMarkers(){
    let y=gl?project(p.x,p.sign,p.z)[1]:v-.65*k
    if(gl&&area>=0&&p.sign<2.25)y=v+k*.39
    if(area>=0&&area<7&&p===points[0])continue
-   if(area>=0&&area!==7&&p===points[1]&&gl){
+   if(area>=0&&area!==7&&area!==8&&p===points[1]&&gl){
     const off=limit(width*.107,k*2.4,k*3.3)
     const tagX=u+(player.x>0?-off:off)
     if(Math.abs(player.x-p.x)<1.2&&dist(player,p)>1.1){
@@ -119,7 +146,7 @@ function choose(){
   let d=dist(player,p)
   if(d<=p.reach&&d<distance){near=p;distance=d}
  }
- if(!near)near=area===7?points[0]:area<0?points[limit(Math.round(player.x/8)+3,0,6)]:points[1]
+ if(!near)near=area===8?(points.filter(p=>Number.isInteger(p.socketSlot)).reduce((best,p)=>!best||dist(player,p)<dist(player,best)?p:best,null)||points[0]):area===7?points[0]:area<0?points[limit(Math.round(player.x/8)+3,0,6)]:points[1]
 }
 function use(){
  if(dlg.open)return
@@ -355,7 +382,8 @@ function tick(ms){
  }
 }
 refresh();layout();populate();camera(1);bake();choose()
-$('#enter').textContent='Bad Company'
-if(!save.visits.length)note('Tap a sign to enter · Drag the stick to walk')
+$('#enter').textContent=near?.name||'Games'
+$('#leave').hidden=false;$('#leave').textContent='Community'
+if(!save.visits.length)note('Tap a socket to enter · Link your ROM folder in Games')
 requestAnimationFrame(tick)
 

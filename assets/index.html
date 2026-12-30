@@ -73,13 +73,13 @@ section canvas{display:block;margin:0 auto 8px;image-rendering:pixelated}
 </style></head>
 <body>
 <canvas id="world"></canvas><canvas id="glass"></canvas><div id="fade"></div>
-<header><strong><b>NIGHTSHIFT</b><span id="where">Central</span><span id="clock"></span></strong>
+<header><strong><b>NIGHTSHIFT</b><span id="where">Power Junction</span><span id="clock"></span></strong>
 <div><button onclick="mapMenu()">Map</button><button onclick="eventsMenu()">What's on</button><button onclick="library()">Games</button><button onclick="apps()">Apps</button></div></header>
 <footer><div id="stick" aria-label="Walk"><div id="nub"></div></div>
-<div><button id="leave" hidden onclick="journey?arrive():travel(-1)">Exit</button><button id="enter" class="go"></button></div></footer>
+<div><button id="leave" hidden onclick="leaveArea()">Exit</button><button id="enter" class="go"></button></div></footer>
 <div id="toast" hidden></div>
 <dialog><button id="close" onclick="back()" aria-label="Close">×</button><section></section></dialog>
 <script src="scripts.js"></script><script src="render.js"></script><script src="station.js"></script>
 <script src="decor.js"></script><script src="interiors.js"></script><script src="hub.js"></script><script src="library.js"></script><script src="news.js"></script><script src="travel.js"></script>
-<script src="life_sim.js"></script><script src="life.js"></script><script src="events.js"></script><script src="dialogue.js"></script><script src="programmes.js"></script><script src="rail.js"></script><script src="service_puzzle.js"></script><script src="play.js"></script>
+<script src="life_sim.js"></script><script src="life.js"></script><script src="events.js"></script><script src="dialogue.js"></script><script src="programmes.js"></script><script src="district_dialogue.js"></script><script src="rail.js"></script><script src="service_puzzle.js"></script><script src="power_junction.js"></script><script src="power_activities.js"></script><script src="play.js"></script>
 </body></html>

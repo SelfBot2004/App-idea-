@@ -47,7 +47,7 @@ for(let [key,opts] of Object.entries(advice)){
  for(let i of [2,4])assert.ok(scripts[opts[i]], 'missing branch '+opts[i])
 }
 let chats=0
-for(let i=0;i<cast.length;i++){
+for(let i=0;i<residentDialogue.length;i++){
  assert.equal(residentLine(i,0),citizens[i][2]);assert.equal(residentLine(i,1),citizens[i][3])
  let seen=new Set()
  for(let n=2;n<30;n++){
@@ -55,5 +55,7 @@ for(let i=0;i<cast.length;i++){
  }
  assert.ok(seen.size>=12,'not enough conversation variation for '+cast[i])
 }
+assert.equal(cast.length,16)
+for(let i=12;i<16;i++){let unique=new Set();for(let n=2;n<26;n++){let line=districtResidentLine(i,n,{metDays:5,missedMinutes:2500,venue:8});assert.ok(typeof line==='string'&&line.trim());unique.add(line)}assert.ok(unique.size>=12)}
 console.log('NIGHTSHIFT_DIALOGUE_PASS', tested, 'new live lines', slots,'wall-clock boundary slots',chats,'resident visits',Object.keys(baseline.scripts).length,'original scene IDs preserved');
 `,env,{timeout:20000})

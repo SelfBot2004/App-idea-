@@ -36,7 +36,7 @@ const NightGazette=(()=>{
   const finite=n=>Number.isFinite(n)?Math.max(0,Math.floor(n)):0
   return {day,fiction:{title:h[0],body:h[1]},local:[
    list.length+' locally linked game '+(list.length===1?'door':'doors')+'. No emulator achievements have been inferred.',
-   (Array.isArray(s.visits)?s.visits.length:0)+'/7 station venues discovered.',
+   (Array.isArray(s.visits)?s.visits.length:0)+'/'+(typeof places!=='undefined'?places.filter(Boolean).length:7)+' station venues discovered.',
    'Signal Rush best: '+finite(s.bests)+' rounds.',
    (Array.isArray(s.seen)?s.seen.length:0)+' scripted scenes heard.',
    'Midnight delivery: '+Math.min(5,finite(s.quests))+'/5 stops.',
@@ -100,7 +100,7 @@ function collectionShelf(){
  refresh();panel('Flat 07 · Collection shelf')
  add('p','Station keepsakes and labels from your linked games. Your emulator achievements are not guessed.')
  add('h3','Earned station memorabilia')
- add('p','Pressed flowers: '+save.collected.length+' · venues: '+save.visits.length+'/7')
+ add('p','Pressed flowers: '+save.collected.length+' · venues: '+save.visits.length+'/'+places.filter(Boolean).length)
  add('p','Midnight delivery badge: '+(save.quests===5?'Earned':'Not earned yet'))
  add('p','Signal Rush record: '+save.bests+' rounds')
  const selected=roms.find(([id])=>id===save.displayCabinet)

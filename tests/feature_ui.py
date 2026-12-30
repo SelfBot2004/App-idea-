@@ -11,6 +11,8 @@ with sync_playwright() as p:
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(Path('assets/index.html').resolve().as_uri())
     page.wait_for_function('!!fixedScene && hits.length>0 && !!gl')
+    assert page.evaluate('area===8')
+    page.evaluate('travel(-1,0)')
     coins=page.evaluate('save.coins')
     page.evaluate("walkTo(points.find(p=>p.name==='Night Gazette'))")
     page.get_by_role('heading',name='Night Gazette').wait_for()

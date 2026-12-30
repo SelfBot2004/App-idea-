@@ -10,6 +10,7 @@ function profileFor(id){return cabinetProfiles.find(p=>p.id===id)}
 function cabinetResetMedia(){for(let e of cabinetArtElements){if(typeof e.pause==='function')e.pause();e.removeAttribute?.('src')}for(let u of cabinetArtUrls)URL.revokeObjectURL(u);cabinetArtUrls=[];cabinetArtElements=[]}
 function cabinetSafeString(value,fallback='',limit=240){return typeof value==='string'?value.slice(0,limit):fallback}
 function refresh(){
+ const before=typeof roms!=='undefined'?JSON.stringify(roms):''
  let all=cabinetRead('profiles',[],null)
  if(!Array.isArray(all)){
   let legacy=cabinetRead('titles',[],{})
@@ -30,6 +31,8 @@ function refresh(){
  // Align geometry page and selected cabinet with the new native list.
  pageIndex=Math.max(0,Math.min(pageIndex,Math.max(0,Math.ceil(roms.length/8)-1)))
  if(typeof area!=='undefined'&&area===4)layout()
+ // Power junction is rebuilt only when cabinet IDs/titles actually change, never recursively.
+ if(typeof area!=='undefined'&&area===8&&before!==JSON.stringify(roms)&&typeof refreshPowerVisuals==='function')refreshPowerVisuals()
 }
 function cabinetState(p){
  if(p.readable===false)return 'Access missing · relink document'
@@ -68,17 +71,23 @@ function library(){
  add('p',roms.length+' local cabinet'+(roms.length===1?'':'s')+' · '+(roms.length?Math.ceil(roms.length/8):0)+' banks')
  if(!roms.length){add('p','No games linked yet. Add a document from your Android Files picker.');return}
  const search=add('input','');search.placeholder='Search titles or systems';search.setAttribute('aria-label','Search linked games')
+ const systems=[...new Set(cabinetProfiles.flatMap(p=>[p.system||'Auto / unknown',p.header?.family].filter(Boolean)))].sort()
+ const platform=cabinetSelect('Platform filter',[{value:'',label:'All platforms'},...systems.map(x=>({value:x,label:x}))],'')
+ add('p','Platform labels may be user-selected or from the last local header inspection; unknown is not unsupported.')
+
  const list=add('div',''),pager=add('div',''),bankSize=48
  let listPage=0
  const rows=roms.map(([id,name],i)=>({id,name,i,p:profileFor(id)}))
  function display(){
-  const query=search.value.toLowerCase().trim(),filtered=rows.filter(r=>(r.name+' '+r.p.file+' '+r.p.system).toLowerCase().includes(query))
+  const query=search.value.toLowerCase().trim(),filtered=rows.filter(r=>(!platform.value||r.p.system===platform.value||r.p.header?.family===platform.value)&&[r.name,r.p.file,r.p.system,r.p.header?.title,r.p.header?.product,r.p.header?.region,r.p.header?.status].filter(Boolean).join(' ').toLowerCase().includes(query))
   const pages=Math.max(1,Math.ceil(filtered.length/bankSize))
   listPage=Math.max(0,Math.min(listPage,pages-1));list.replaceChildren();pager.replaceChildren()
   for(const {id,name,i,p} of filtered.slice(listPage*bankSize,(listPage+1)*bankSize)){
    const row=add('div','',list);row.className='cabinet-library-row'
    add('small',cabinetState(p)+' · '+(p.system||'Auto / unknown'),row)
+   if(p.header?.format)add('small','Last header: '+cabinetSafeString(p.header.format,'',100),row)
    const a=add('button',name,row);a.onclick=()=>game(id,name)
+   if(typeof locatePowerCabinet==='function'){const socket=add('button','Locate socket',row);socket.className='go';socket.onclick=()=>locatePowerCabinet(id)}
    const b=add('button','Locate '+(i+1),row);b.onclick=()=>{pageIndex=Math.floor(i/8);travel(4);walkTo(points[4+i%8])}
   }
   if(!filtered.length)add('p','No matching titles.',list)
@@ -89,7 +98,7 @@ function library(){
    prev.onclick=()=>{listPage--;display();search.focus()};next.onclick=()=>{listPage++;display();search.focus()}
   }
  }
- search.oninput=()=>{listPage=0;display()}
+ search.oninput=platform.onchange=()=>{listPage=0;display()}
  display()
 }
 function game(id,name){
@@ -100,6 +109,15 @@ function game(id,name){
  add('small',p.source==='folder'?'FOLDER DOCUMENT':'DOCUMENT');add('p',p.file||p.title)
  add('small','SYSTEM');add('p',p.system||'Auto / unknown')
  if(p.handoffMessage)add('p',cabinetSafeString(p.handoffMessage,'',240))
+ if(p.header?.format){add('small','LAST LOCAL HEADER INSPECTION');add('p',cabinetSafeString(p.header.format,'',120)+' · '+cabinetSafeString(p.header.status,'',100));if(p.header.title)add('p','Internal title: '+cabinetSafeString(p.header.title,'',120))}
+ if(Array.isArray(p.history)&&p.history.length){
+  const log=add('details','');add('summary','Recent handoff requests · '+Math.min(12,p.history.length),log)
+  add('p','Only Android launch requests and failures, not proof of emulator execution or play time.',log)
+  for(let h of p.history.slice(0,12)){if(!h||!['sent','chooser','failed'].includes(h.state))continue
+   const when=Number.isFinite(h.at)?new Date(h.at).toLocaleString():'Time unavailable';add('p',when+' · '+cabinetSafeString(h.message,h.state,240),log)
+  }
+ }
+
  if(p.emulator){
   const choices=cabinetRead('handlers',[id],[]);const saved=Array.isArray(choices)?choices.find(c=>c.package===p.emulator):null
   add('small','PREFERRED APP');add('p',saved?saved.label:'Saved app unavailable / not advertised for this file')
@@ -148,12 +166,26 @@ function cabinetUnlink(p){
  btn('Unlink only',()=>{cabinetAction('forget',[p.id]);library()})
 }
 function cabinetInspect(p){
- cabinetPanel('Local graphics inspection','inspect',p.id)
- add('p','Only classic iNES CHR-ROM tiles are currently supported. No game execution, title lookup, audio extraction or generic ROM unpacking. The pixels stay on this device.')
- btn('Read 16-byte header',()=>{
+ cabinetPanel('Local ROM header & graphics','inspect',p.id)
+ add('p','Checks a bounded local prefix (up to 66,048 bytes) for conventional iNES, GB/GBC, GBA, Mega Drive/Genesis and common SNES headers. Only classic iNES CHR-ROM tiles can be previewed. No game execution, title lookup, audio extraction, unpacking or file changes.')
+ btn('Read local ROM header',()=>{
   const h=cabinetRead('inspectVisual',[p.id],{error:'Header unavailable'})
   if(!h||h.error){add('p',h?.error||'Could not read the file.');return}
-  add('p',h.format||'Unknown file');if(h.reason)add('p',h.reason)
+  add('p',h.format||'Unknown file')
+  if(h.status)add('small',cabinetSafeString(h.status,'',120))
+  if(h.title)add('p','Internal title: '+cabinetSafeString(h.title,'',120))
+  if(h.product)add('p','Product code: '+cabinetSafeString(h.product,'',120))
+  if(h.region)add('p','Region field: '+cabinetSafeString(h.region,'',120))
+  if(Number.isFinite(h.size)&&h.size>=0)add('p','Document size: '+h.size.toLocaleString()+' bytes')
+  if(Number.isFinite(h.prefixBytes))add('p','Examined prefix: '+h.prefixBytes.toLocaleString()+' bytes')
+  if(h.detail)add('p',cabinetSafeString(h.detail,'',500))
+  if(h.reason)add('p',h.reason)
+  if(h.family&&h.family!=='Auto / unknown'&&cabinetSystems.includes(h.family)&&typeof native.updateProfile==='function'){
+   btn('Use '+h.family+' platform label',()=>{
+    if(cabinetAction('updateProfile',[p.id,p.title,h.family,p.emulator||''])){cabinetStatus='Platform label saved; header check is not game authentication.';game(p.id,p.title)}
+    else add('p','Could not save the platform label. Edit the profile manually.')
+   })
+  }
   if(h.canPreview)btn('Preview first CHR bank (512 tiles)',()=>{
    const r=cabinetRead('previewNesTiles',[p.id],{error:'Preview unavailable'})
    if(!r||r.error){add('p',r?.error||'Could not read tiles');return}

@@ -179,7 +179,7 @@ function facade(place,i){
 }
 function hall(){
  skyline();paving(30,false)
- places.forEach(facade)
+ places.slice(0,7).forEach(facade)
  stationStructure();nightEditionRack()
  for(let a=-28;a<=28;a+=8){
   if(a===-4||a===12||a===-20||a===28)tree(a,-1.61)
@@ -313,7 +313,7 @@ function stationStructure(){
    rect(x+s*3.69,6.33,-5.62,.08,1.14,brass)
   }
  }
- places.forEach(facadeCrown)
+ places.slice(0,7).forEach(facadeCrown)
 }
 function nightEditionRack(){
  // Mounted on Departures frontage beyond the walkable boundary; open point at x=-21.52,z=-3.12.

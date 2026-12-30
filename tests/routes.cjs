@@ -49,7 +49,7 @@ for(let stop of [16,-16,0]){
  assert.ok(vertices.every(Number.isFinite)&&fixedScene.data.every(Number.isFinite))
  arrive();assert.equal(player.x,stop);assert.equal(journey,null)
 }
-for(let k in scripts)for(let s of scripts[k])assert.ok(cast[s[0]]&&s.length>1)
+for(let k in scripts)for(let s of scripts[k])assert.ok(cast[parseInt(s[0],36)]&&s.length>1)
 for(let i=0;i<2;i++)for(let j=0;j<7200;j++){
  let s=slot(i,j*1000);assert.ok(scripts[s.key][s.index]&&s.wait>0)
 }
