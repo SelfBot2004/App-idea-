@@ -9,9 +9,9 @@ with sync_playwright() as p:
  errors=[];network=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('request',lambda e:network.append(e.url) if e.url.startswith(('http:','https:','ws:','wss:')) else None)
- page.add_init_script('''window.fixture=[{id:"mario-land",file:"Super Mario Land (World) (Rev 1).gb",title:"Super Mario Land (World) (Rev 1).gb",size:65536,readable:true,source:"folder",system:"Game Boy",grantRevision:"1"}];window.requests=[];window.Station={
+ page.add_init_script('''window.fixture=[{id:"mario-land",file:"Super Mario Land (World) (Rev 1).gb",title:"Super Mario Land (World) (Rev 1).gb",size:65536,readable:true,source:"folder",system:"Game Boy",grantRevision:"1"},{id:"yellow",file:"Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb",title:"Pokémon Yellow",size:1048576,readable:true,source:"folder",system:"Game Boy",grantRevision:"1"}];window.requests=[];window.Station={
  profiles:()=>JSON.stringify(fixture),titles:()=>JSON.stringify({}),apps:()=>JSON.stringify({}),handlers:()=>JSON.stringify([]),updateProfile:()=>true,playChecked:(id,rev)=>requests.push([id,rev]),
- previewVerifiedSprite:id=>JSON.stringify({width:16,height:16,label:"Mario · Super Mario Land (World) (Rev 1)",pixels:btoa(Array.from({length:256},(_,i)=>String.fromCharCode(i%4)).join("")),grantRevision:fixture[0].grantRevision})}''')
+ previewVerifiedSprite:id=>JSON.stringify({width:16,height:16,label:id==="yellow"?"Pikachu · Pokémon Yellow":"Mario · Super Mario Land (World) (Rev 1)",palette:id==="yellow"?"DMG-D0":"DMG-E4",pixels:btoa(Array.from({length:256},(_,i)=>String.fromCharCode(i%4)).join("")),grantRevision:fixture.find(p=>p.id===id).grantRevision})}''')
  page.goto(Path('assets/index.html').resolve().as_uri())
  page.wait_for_function('!!fixedScene && !!gl && !!db')
  page.evaluate('game("mario-land","Mario")')
@@ -41,6 +41,25 @@ with sync_playwright() as p:
  assert page.evaluate('requests.length')==0
  page.get_by_role('button',name='Open with…').tap()
  assert page.evaluate('requests[0]')==['mario-land','3']
+ # Yellow uses its verified DMG object palette; no authentic art in mock fixture.
+ page.evaluate('game("yellow","Pokémon Yellow")')
+ page.get_by_role('button',name='Verified local game sprite').tap()
+ page.get_by_role('button',name='Verify and preview local sprite').tap()
+ page.get_by_role('button',name='Use Pikachu in guest meetings').tap()
+ page.get_by_text('Pikachu portrait saved for this linked ROM revision.').wait_for()
+ page.get_by_role('button',name='Back to cabinet').tap()
+ page.get_by_role('button',name='Guest conversations').tap()
+ page.get_by_role('button',name='The empty observation page',exact=False).tap()
+ page.get_by_role('button',name='Read manually').tap()
+ pikachu=page.get_by_label('Pikachu verified local ROM portrait')
+ pikachu.wait_for()
+ assert page.evaluate('Array.from(document.querySelector("#guest-portrait canvas").getContext("2d").getImageData(0,0,4,1).data)')==[0,0,0,0,255,255,255,255,153,153,153,255,0,0,0,255]
+ assert img.count()==0
+ page.get_by_role('button',name='Next caption →').tap()
+ assert pikachu.count()==0
+ page.get_by_role('button',name='Previous caption').tap();pikachu.wait_for()
+ page.evaluate('fixture.find(p=>p.id==="yellow").grantRevision="2";guestStartStory("pokemon-notebook","manual","yellow")')
+ page.wait_for_timeout(200);assert pikachu.count()==0
  assert not errors,errors;assert not network,network
  browser.close()
  print('GUEST_PORTRAITS_WEBGL_PASS: explicit local verified assignment, correct speaker, persistence, replaced revision hidden, no stale launch, no network')

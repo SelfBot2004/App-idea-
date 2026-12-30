@@ -23,6 +23,9 @@ jobs:
       - run: timeout 180 python tests/curated_ui.py
       - run: timeout 180 python tests/guest_events_browser.py
       - run: timeout 180 python tests/guest_portraits_browser.py
+      - run: timeout 180 python tests/passport_ui.py
+      - run: timeout 180 python tests/power_lanes_ui.py
+      - run: timeout 180 python tests/dialogue_skin_ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

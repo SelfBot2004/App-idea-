@@ -5,15 +5,18 @@
 const curatedCatalog=Object.freeze([
  {id:'mario',name:'Mario',system:'SNES',color:'#ef826d',primary:true,files:[
   {name:'Super Mario World (USA).sfc',size:524288,title:'Super Mario World',system:'SNES'},
-  {name:'Super Mario Land (World) (Rev 1).gb',size:65536,title:'Super Mario Land',system:'Game Boy'}
- ],description:'Start with Super Mario World. Super Mario Land is the smaller handheld alternative.'},
+  {name:'Super Mario Land (World) (Rev 1).gb',size:65536,title:'Super Mario Land',system:'Game Boy'},
+  {name:'Super Mario All-Stars (USA).sfc',size:2097152,title:'Super Mario All-Stars',system:'SNES'}
+ ],description:'Start with Super Mario World. Super Mario Land is the smaller handheld alternative; All-Stars is a classic collection.'},
  {id:'sonic',name:'Sonic',system:'Mega Drive / Genesis',color:'#79b9fa',primary:true,files:[
-  {name:'Sonic The Hedgehog 2 (World) (Rev B).md',size:1048576,title:'Sonic the Hedgehog 2',system:'Mega Drive / Genesis'}
- ],description:'The Mega Drive / Genesis Sonic 2 entry, not the distinct handheld or Master System versions.'},
+  {name:'Sonic The Hedgehog 2 (World) (Rev B).md',size:1048576,title:'Sonic the Hedgehog 2',system:'Mega Drive / Genesis'},
+  {name:'Sonic The Hedgehog (USA, Europe).md',size:524288,title:'Sonic the Hedgehog',system:'Mega Drive / Genesis'}
+ ],description:'Sonic 2 is preferred when available; the original Mega Drive / Genesis Sonic is the fallback or an explicit additional cabinet. Neither is the distinct handheld version.'},
  {id:'pokemon',name:'Pokémon',system:'Game Boy',color:'#ffdc77',primary:true,files:[
   {name:'Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb',size:1048576,title:'Pokémon Yellow',system:'Game Boy'},
-  {name:'Pokemon - FireRed Version (USA, Europe) (Rev 1).gba',size:16777216,title:'Pokémon FireRed',system:'Game Boy Advance'}
- ],description:'Yellow is the introductory pick; FireRed is an optional later version on a different handheld.'},
+  {name:'Pokemon - FireRed Version (USA, Europe) (Rev 1).gba',size:16777216,title:'Pokémon FireRed',system:'Game Boy Advance'},
+  {name:'Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb',size:1048576,title:'Pokémon Red',system:'Game Boy'}
+ ],description:'Yellow is the introductory pick. FireRed and the original Red are alternatives from different local game files.'},
  {id:'pacman',name:'Pac-Man',system:'SNES',color:'#ffe26b',primary:true,files:[
   {name:'Pac-Man 2 - The New Adventures (USA).sfc',size:1572864,title:'Pac-Man 2: The New Adventures',system:'SNES'}
  ],description:'The actual inventory has Pac-Man 2: The New Adventures; it is not the original arcade maze game.'},
@@ -38,7 +41,10 @@ const curatedCatalog=Object.freeze([
  ],description:'Optional action-platformer; the first Mega Man X entry rather than a sequel or Xtreme handheld title.'},
  {id:'warioware',name:'WarioWare',system:'Game Boy Advance',color:'#d6a6ed',primary:false,files:[
   {name:'WarioWare, Inc. - Mega Microgame$! (USA).gba',size:8388608,title:'WarioWare, Inc.: Mega Microgame$!',system:'Game Boy Advance'}
- ],description:'Optional short microgame sessions. Choose this standard entry instead of the distinct Twisted! title.'}
+ ],description:'Optional short microgame sessions. Choose this standard entry instead of the distinct Twisted! title.'},
+ {id:'mariokart',name:'Mario Kart',system:'SNES',color:'#efb86d',primary:false,files:[
+  {name:'Super Mario Kart (USA).sfc',size:524288,title:'Super Mario Kart',system:'SNES'}
+ ],description:'Optional racing cabinet. It is distinct from the flagship Mario platforming group and stays in the full vault unless explicitly featured.'}
 ].map(g=>Object.freeze({...g,files:Object.freeze(g.files.map(f=>Object.freeze(f)))})))
 
 // Exact normalized filename equality: case and canonical Unicode only; no path stripping,
@@ -83,7 +89,8 @@ function curatedPrimaryEntries(profiles){
   const fingerprint=curatedFilenameKey(p.file)+'\u0000'+String(curatedKnownSize(p.size))
   if(seenIds.has(p.id)&&seenIds.get(p.id)!==fingerprint)conflicting.add(p.id)
   else seenIds.set(p.id,fingerprint)
-  if(!hit||!hit.group.primary)continue
+  // Browsing can recognize name-only metadata, but automatic selection never can.
+  if(!hit||!hit.group.primary||curatedKnownSize(p.size)!==hit.file.size)continue
   if(!candidates.has(hit.group.id))candidates.set(hit.group.id,[])
   candidates.get(hit.group.id).push({p,rank:hit.rank})
  }

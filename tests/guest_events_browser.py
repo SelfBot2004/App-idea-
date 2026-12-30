@@ -1,5 +1,5 @@
 """Real DOM/browser tests for exact local curated guest scene gating. No ROM bytes or sprites transferred."""
-import os
+import os,hashlib
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -12,7 +12,9 @@ with sync_playwright() as p:
  page.add_init_script('''window.mockProfiles=[];window.actions=[];window.Station={profiles:()=>JSON.stringify(mockProfiles),titles:()=>JSON.stringify({}),apps:()=>JSON.stringify({}),handlers:()=>JSON.stringify([]),pick:()=>actions.push("pick"),play:id=>actions.push(id),updateProfile:()=>true,forget:id=>actions.push(id)}''')
  page.goto(Path('assets/index.html').resolve().as_uri());page.wait_for_function('!!fixedScene && !!gl')
  stats=page.evaluate('''()=>{const a=guestScenes.flatMap(s=>s.lines.concat(...s.choices.map(c=>c[1]))),k=guestScenes.map(s=>s.id);return {scenes:k.length,base:guestScenes.reduce((n,s)=>n+s.lines.length,0),lines:a.length,uniqueIds:k.length===new Set(k).size,branches:guestScenes.filter(s=>s.choices.length).length,primary:guestScenes.filter(s=>s.groups.length===1&&curatedCatalog.find(g=>g.id===s.groups[0]).primary).length,crossover:guestScenes.filter(s=>s.groups.length>1).length,valid:guestScenes.every(s=>s.groups.every(g=>guestGroups.includes(g))&&s.lines.length>=12&&s.choices.every(q=>q[1].length>=3)&&s.lines.concat(...s.choices.map(c=>c[1])).every(l=>l.length===2&&l.every(x=>typeof x==="string"&&x.trim())&&(!guestSpeakerGroup[l[0]]||s.groups.includes(guestSpeakerGroup[l[0]]))))}}''')
- assert stats['scenes']==34 and stats['primary']==24 and stats['crossover']==6 and stats['valid'] and stats['uniqueIds'],stats
+ assert stats=={'scenes':42,'base':674,'lines':912,'uniqueIds':True,'branches':33,'primary':30,'crossover':8,'valid':True},stats
+ # Stable IDs and exact text for all 34 prior scenes; additions cannot rewrite user recordings.
+ assert hashlib.sha256(page.evaluate("JSON.stringify(guestScenes.slice(0,34))").encode()).hexdigest()=='0e141358907997db862deb56c9056ae12d6eb88c23f308653c740c6e1cb862da'
  print(stats)
  # No local active profiles = no fictional guests, including stale direct dispatch.
  page.evaluate("guestMeetingsMenu()")
@@ -22,12 +24,56 @@ with sync_playwright() as p:
  # Actual curated metadata only, default 8 exact primary groups. Deliberately wrong size and name-only manually selected cannot admit scenes.
  page.evaluate('''()=>{for(const g of curatedCatalog)for(const [rank,f] of g.files.entries())mockProfiles.push({id:g.id+'-'+rank,title:f.title,file:f.name,size:f.size,system:f.system,source:"folder",grantRevision:"1",readable:true});let sample=mockProfiles[0];mockProfiles.push({...sample,id:"wrongsize",size:7});mockProfiles.push({...sample,id:"unknownsize",size:null});refresh()}''')
  assert page.evaluate("guestActiveCabinets().map(x=>x.row.id)") == ['mario','sonic','pokemon','pacman','zelda','streetfighter','donkeykong','kirby']
- assert page.evaluate("guestAvailableScenes().length")==30
+ assert page.evaluate("guestAvailableScenes().length")==38
  assert page.evaluate("guestAvailableScenes('gta-0').length===0&&guestAvailableScenes('wrongsize').length===0&&guestAvailableScenes('unknownsize').length===0")
+ # Yellow guides are surfaced first only for the exact, readable active Yellow cabinet.
+ guide_ids=['pokemon-yellow-first-steps','pokemon-yellow-first-catch','pokemon-yellow-rock-gym','pokemon-yellow-team-menu']
+ assert page.evaluate("guestAvailableScenes('pokemon-0').filter(s=>s.guide).map(s=>s.id)")==guide_ids
+ assert page.evaluate("guestAvailableScenes('pokemon-1').filter(s=>s.guide).length===0")
+ page.evaluate("game('pokemon-0','Pokémon Yellow')")
+ page.get_by_role('button',name='Guest conversations',exact=True).tap()
+ assert page.locator('[data-guest-scene]').evaluate_all('(items)=>items.slice(0,4).map(b=>b.dataset.guestScene)')==guide_ids
+ page.locator('[data-guest-scene="pokemon-yellow-first-steps"]').tap()
+ assert 'Optional beginner guide' in page.locator('section').inner_text()
+ assert '3:54' in page.locator('section').inner_text()
+ page.get_by_role('button',name='Read manually').tap()
+ guides=[]
+ for i in range(26):
+  caption=page.evaluate('guestStoryCaption()')
+  assert caption['index']==i and caption['branch'] is None
+  guides.append(caption['text'])
+  if i<25:page.get_by_role('button',name='Next caption →').tap()
+ combined=' '.join(guides)
+ for term in ['Pikachu','emulator','turn-based','Pallet Town','Save','New Game','Continue']:
+  assert term in combined,term
+ assert 'CHOOSE AN ENDING' in page.locator('#guest-status').inner_text()
+ page.get_by_role('button',name='Get comfortable with the controls first').tap()
+ assert page.evaluate("guestStoryCaption().branch===1")
+ assert 'emulator' in page.locator('#guest-caption').inner_text()
+ page.get_by_role('button',name='Leave meeting').tap()
+ # Exact title requirements for major new character scenes; alternate versions never
+ # gain Yellow-specific instructions merely because the franchise matches.
+ page.evaluate("mockProfiles.find(p=>p.id==='pokemon-0').readable=false;refresh()")
+ assert page.evaluate("guestActiveCabinets().find(c=>c.row.id==='pokemon').title")== 'Pokémon FireRed'
+ assert page.evaluate("guestAvailableScenes().filter(s=>s.guide).length===0")
+ page.evaluate("guestStartStory('pokemon-yellow-rock-gym','manual','pokemon-1')")
+ assert page.locator('#guest-caption').count()==0
+ page.evaluate("mockProfiles.find(p=>p.id==='pokemon-0').readable=true;refresh()")
+ # A live Yellow scene cannot resume under a replacement document grant, even if
+ # the same profile ID and exact filename are reused.
+ page.evaluate("guestStartStory('pokemon-yellow-rock-gym','manual','pokemon-0');mockProfiles.find(p=>p.id==='pokemon-0').grantRevision='2'")
+ page.get_by_role('button',name='Next caption →').tap()
+ assert page.locator('section h2').inner_text()=='Guest meeting unavailable'
+ assert page.evaluate('guestStoryCaption()===null')
+ page.get_by_role('button',name='Back to guest meetings').tap()
+ page.locator('[data-guest-scene="pokemon-yellow-rock-gym"]').tap()
+ page.get_by_role('button',name='Read manually').tap()
+ assert page.locator('#guest-speaker').inner_text()=='Brock'
+ print('YELLOW_GUIDES_PASS 4 exact-title guides, complete 26-caption first-session traversal and choice, FireRed fallback denied, changed-grant cancellation and explicit restart')
  # Actual profile entry and real portrait hook with no game assets.
  page.evaluate('window.portraitCalls=[];window.guestPortrait=(id,name,el)=>portraitCalls.push([id,name,el.isConnected]);game("mario-0","Mario")')
  page.get_by_role('button',name='Guest conversations',exact=True).tap()
- assert page.locator('[data-guest-scene]').count()==5
+ assert page.locator('[data-guest-scene]').count()==6
  page.locator('[data-guest-scene="mario-waiting"]').tap()
  assert '2:24' in page.locator('section').inner_text()
  page.get_by_role('button',name='Read manually').tap()
@@ -65,6 +111,29 @@ with sync_playwright() as p:
  page.get_by_role('button',name='Resume auto').tap()
  assert 'Guest meeting unavailable' in page.locator('section h2').inner_text()
  assert page.evaluate("guestStoryCaption()===null")
+ # Sonic 1 is now the readable fallback for general scenes. The admitted Sonic 2
+ # story must cancel rather than swap to it mid-play; a new generic story may use it.
+ assert page.evaluate("guestActiveCabinets().find(c=>c.row.id==='sonic').title")=='Sonic the Hedgehog'
+ assert page.evaluate("guestAvailableScenes('sonic-1').some(s=>s.id==='cross-speed')")
+ assert page.evaluate("!guestAvailableScenes('sonic-1').some(s=>s.id==='sonic2-two-speeds'||s.id==='cross-dk-tails')")
+ page.evaluate("guestStartStory('sonic2-two-speeds','manual','sonic-1')")
+ assert page.locator('#guest-caption').count()==0
+ # Explicitly start a new generic conversation on the fallback.
+ page.evaluate("guestStartStory('cross-speed','manual','sonic-1')")
+ assert page.evaluate("guestStoryCaption().index===0")
+ page.get_by_role('button',name='Next caption →').tap()
+ assert page.evaluate("guestStoryCaption().index===1")
+ page.get_by_role('button',name='Leave meeting').tap()
+ # Start an exact preferred cabinet with a new revision, and revoke the inactive
+ # fallback: the admitted scene must remain valid because its chosen IDs match.
+ page.evaluate("mockProfiles.find(p=>p.id==='sonic-0').readable=true;mockProfiles.find(p=>p.id==='sonic-0').grantRevision='3';guestStartStory('sonic2-two-speeds','manual','sonic-0');mockProfiles.find(p=>p.id==='sonic-1').readable=false")
+ page.get_by_role('button',name='Next caption →').tap()
+ assert page.evaluate("guestStoryCaption().speaker==='Tails'")
+ page.evaluate("mockProfiles.find(p=>p.id==='sonic-0').grantRevision='4'")
+ page.get_by_role('button',name='Next caption →').tap()
+ assert page.locator('section h2').inner_text()=='Guest meeting unavailable'
+ print('GUEST_FROZEN_GRANT_PASS no live substitution on revoked Sonic 2 fallback, exact legacy generic scene restart on Sonic 1, revision change cancels')
+
  page.clock.fast_forward(60000);assert 'Guest meeting unavailable' in page.locator('section h2').inner_text()
  # Short auto scene reaches its end and stops, and back close cancels.
  page.evaluate("guestStartStory('mario-hat','auto')")
@@ -97,5 +166,5 @@ with sync_playwright() as p:
  assert not errors,errors
  assert not network,network
  assert page.evaluate('actions.length===0')
- print('NIGHTSHIFT_GUEST_EVENTS_PASS exact active and optional-title guards; manual/branched/auto/hidden/close; real speaker hook; 30 fictional primary+crossovers; local-only; small landscape and portrait safe areas')
+ print('NIGHTSHIFT_GUEST_EVENTS_PASS exact active and optional-title guards; manual/branched/auto/hidden/close; real speaker hook; 38 fictional primary+crossovers including four beginner guides; local-only; small landscape and portrait safe areas')
  browser.close()

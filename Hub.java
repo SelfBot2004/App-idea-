@@ -710,18 +710,18 @@ public class Hub extends Activity {
   String uri=p.optString("uri"),revision=grantRevision(p);put(result,"grantRevision",revision);
   try{
    long size=documentSize(Uri.parse(uri));
-   if(size<=0||size>RomSpriteRecipes.MAX_ROM_BYTES){put(result,"error","No verified local sprite recipe for this document size.");return result.toString();}
+   if(!RomSpriteRecipes.supportsSize(size)){put(result,"error","No verified local sprite recipe for this document size.");return result.toString();}
    RomSpriteRecipes.Sprite sprite;
    try(InputStream in=getContentResolver().openInputStream(Uri.parse(uri))){
     if(in==null)throw new IOException("Provider returned no stream");
-    sprite=RomSpriteRecipes.sprite(in);
+    sprite=RomSpriteRecipes.sprite(in,size);
    }
    synchronized(this){
     JSONObject current=profile(id);
     if(!sameDocumentGrant(uri,revision,current)||!profileRead(current)){put(result,"error","Document selection changed; verify the current grant again.");return result.toString();}
    }
    if(sprite==null){put(result,"error","No exact verified sprite recipe for this cartridge revision.");return result.toString();}
-   put(result,"width",sprite.width);put(result,"height",sprite.height);put(result,"label",sprite.label);
+   put(result,"width",sprite.width);put(result,"height",sprite.height);put(result,"label",sprite.label);put(result,"palette",sprite.palette);
    put(result,"pixels",android.util.Base64.encodeToString(sprite.pixels,android.util.Base64.NO_WRAP));
   }catch(IOException|RuntimeException e){put(result,"error","Unable to verify the local document. Relink or try again.");}
   return result.toString();

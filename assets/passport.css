@@ -1,0 +1,15 @@
+/* Responsive local passport notebook. Scoped to avoid styling other panels. */
+.passport-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 10px}
+.passport-metrics>div{background:linear-gradient(145deg,#263951,#152137);border:1px solid #617c8b88;border-top:2px solid var(--ice);padding:8px;border-radius:10px;text-align:center;min-width:0}
+.passport-metrics strong{display:block;color:#fff6df;font-weight:800;font-size:23px;line-height:1.2;font-variant-numeric:tabular-nums}
+.passport-metrics small{display:block;font-size:10px;letter-spacing:.6px;line-height:1.3;overflow-wrap:anywhere}
+.passport-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.passport-tabs button{min-width:0;margin:0}
+.passport-tabs [aria-pressed=true]{background:var(--ice);color:var(--char)}
+.passport-card{padding:12px;margin:9px 0;background:#111a30;border-radius:12px;border:1px solid #55627e;min-width:0}
+.passport-card h3{margin:0 0 7px}.passport-card strong{display:block;color:#fff6df}.passport-card small{display:block;margin-top:4px;font-size:11px;letter-spacing:.65px}
+.passport-card button{font-size:13px;min-height:44px;margin:3px 3px 3px 0}.passport-card label{display:block;color:var(--ice);font-weight:700;font-size:13px;margin:4px 0}
+.passport-card textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:88px;padding:10px;background:#232843;border:1px solid #757893;border-radius:10px;color:inherit;font:inherit;user-select:text;resize:vertical;touch-action:auto}
+.passport-note-text{white-space:pre-wrap;overflow-wrap:anywhere;color:#f4e8db}.passport-rating{color:var(--gold);font-weight:700}.passport-failed{color:#ffaaa9}.passport-unconfirmed{color:#d4dfec}.passport-status{color:var(--gold);font-weight:650}
+.passport-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+@media(max-height:480px){.passport-metrics strong{font-size:20px}.passport-metrics>div{padding:6px}.passport-card{padding:8px}}

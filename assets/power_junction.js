@@ -4,18 +4,70 @@
 const powerRoomNames=Object.freeze(['Power Junction','Off-Duty Lounge','Newsreel Cinema','Maintenance Workshop']);
 const powerRoomTones=Object.freeze(['#8dffdc','#ffbd86','#d2b5ff','#8bd7ff']);
 const powerSocketXs=Object.freeze([-8.4,-6,-3.6,-1.2,1.2,3.6,6,8.4]);
+// Lane state is regenerated on the same layout refresh as the exact cabinet IDs.
+// No ambient passenger can launch a game, change a save or intercept a hit target.
+let powerJunctionLanes=[];
+const powerJunctionReducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function powerLinkedColour(entry,slot){return powerCuratedColor(entry)||powerRoomTones[(slot%3)+1]}
+function powerLane(entry,slot){
+ const x=powerSocketXs[slot],id=entry[0],seed=powerCuratedHash(id),side=seed&1?1:-1;
+ const bend=.24+((seed>>>3)%4)*.075,join=x+side*bend;
+ const path=[[x,-2.22],[x,-1.88],[join,-1.40],[join,-.38],[x,.40]];
+ const outbound=[[-9.75,1.65],[-9.45,.40],[x,.40],[join,-.38],[join,-1.40],[x,-1.83]],
+  inbound=[[x,-1.83],[join,-1.40],[join,-.38],[x,1.05],[-9.45,1.05],[-9.75,1.65]];
+ return {id,slot,x,join,seed,colour:powerLinkedColour(entry,slot),path,
+  // One alternate return lane separates traffic directions. The tiny couriers
+  // render below main residents and have neither physics nor hit markers.
+  outbound,inbound,pathLength:powerPathLength(path),outLength:powerPathLength(outbound),inLength:powerPathLength(inbound)};
+}
+// Animated travel sampled by distance, not frame count: bounded constant-speed
+// path length, no additional timers or unbounded state.
+function powerPathLength(path){
+ let total=0;for(let i=1;i<path.length;i++)total+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);return total
+}
+function powerPathSample(path,distance){
+ let left=Math.max(0,distance);
+ for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+  if(length<=1e-6)continue
+  if(left<=length||i===path.length-1){
+   let fraction=Math.min(1,left/length);
+   return {x:a[0]+dx*fraction,z:a[1]+dz*fraction,angle:Math.atan2(dx,dz)}
+  }
+  left-=length
+ }
+ return {x:path[0][0],z:path[0][1],angle:0}
+}
+function powerTrafficAt(seconds,lanes=powerJunctionLanes){
+ if(!lanes.length||!Number.isFinite(seconds))return [];
+ const couriers=[],speed=1.65,count=Math.min(3,lanes.length);
+ // A small bank has a shorter service interval, avoiding long empty pauses.
+ const period=Math.max(14,Math.ceil(Math.max(...lanes.map(l=>(l.outLength+l.inLength)/speed+3.2))));
+ for(let i=0;i<count;i++){
+  const offset=seconds+i*period/count+4,cycle=Math.floor(offset/period),phase=((offset%period)+period)%period;
+  const lane=lanes[((cycle+i*3)%lanes.length+lanes.length)%lanes.length];
+  const outTime=lane.outLength/speed,backTime=lane.inLength/speed,arrivalPause=1.6;
+  const stage=phase<outTime?'outbound':phase<outTime+arrivalPause?'at socket':phase<outTime+arrivalPause+backTime?'inbound':'offscreen';
+  if(stage==='offscreen')continue;
+  const travelling=stage!=='at socket',p=stage==='outbound'?powerPathSample(lane.outbound,phase*speed):
+   stage==='inbound'?powerPathSample(lane.inbound,(phase-outTime-arrivalPause)*speed):{x:lane.x,z:-1.83,angle:pi};
+  couriers.push({...p,id:lane.id,slot:lane.slot,colour:lane.colour,index:i,travelling,stage})
+ }
+ return couriers
+}
 function powerEntries(){
  const p=Number.isInteger(powerPage)?Math.max(0,powerPage):0;
  const active=typeof getPowerRoms==='function'?getPowerRoms():roms;
  return (Array.isArray(active)?active:[]).slice(p*8,p*8+8);
 }
 function powerLayout(){
+ powerJunctionLanes=[];
  if(area===8){
   bounds=[-10.2,10.2,-3.1,4.5];
   const entries=powerEntries();
   powerSocketXs.forEach((x,i)=>{
    const e=entries[i];
-   if(e){const [id,name]=e;point(x,-2.6,name,()=>enterPowerSocket(id,name),powerCuratedColor(e)||ice,1.0,1.28);points.at(-1).romId=id}
+   if(e){const [id,name]=e;const lane=powerLane(e,i);powerJunctionLanes.push(lane);point(x,-2.6,name,()=>enterPowerSocket(id,name),lane.colour,1.0,1.28);points.at(-1).romId=id}
    else point(x,-2.6,'Link game',library,'#b6b8cd',.97,1.28);
    points.at(-1).socketSlot=i;
   });
@@ -160,6 +212,75 @@ function powerSocket(x,i,entry){
  block(x,3.14,z-.04,2.17,.13,.37,navy);
  rect(x,3.18,z+.162,1.98,.053,col);
 }
+// Floor marks are baked once with the existing room. Each readable featured
+// cabinet receives a separate glowing approach, tied to its actual slot identity.
+function powerRouteStrip(a,b,width,y,col){
+ const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz);if(d<.001)return;
+ const u=dz/d*width*.5,v=-dx/d*width*.5;
+ quad([a[0]-u,y,a[1]-v],[a[0]+u,y,a[1]+v],[b[0]+u,y,b[1]+v],[b[0]-u,y,b[1]-v],col)
+}
+function powerLiveLanes(){
+ if(!powerJunctionLanes.length)return;
+ // Two colour-coded inset rails: outbound and return, no raised objects.
+ tile(0,.019,.40,20.0,.36,'#20293a');tile(0,.023,.40,20.0,.055,'#8294aa');
+ tile(0,.018,1.05,20.0,.25,'#272b40');tile(0,.022,1.05,20.0,.036,'#68788e');
+ const a=[-9.75,1.65],b=[-9.45,.40];
+ powerRouteStrip(a,b,.25,.026,navy);powerRouteStrip(a,b,.053,.029,ice);
+ for(let lane of powerJunctionLanes){
+  const {x,path,colour}=lane;
+  for(let j=1;j<path.length;j++){
+   powerRouteStrip(path[j-1],path[j],.31,.043,'#20293a');
+   powerRouteStrip(path[j-1],path[j],.072,.046,colour)
+  }
+  // Original wayfinding chevrons: safe floor art beside the linked socket.
+  for(let j=0;j<2;j++){
+   const z=-1.63+j*.31;
+   quad([x-.78,.047,z+.14],[x-.37,.047,z+.14],[x-.57,.047,z-.10],[x-.57,.047,z-.18],colour);
+   quad([x+.37,.047,z+.14],[x+.78,.047,z+.14],[x+.57,.047,z-.18],[x+.57,.047,z-.10],colour);
+  }
+  // Visible floor-facing link indicator, never a claim that the emulator runs.
+  rect(x,2.60,-3.596,.35,.065,'#203044');rect(x,2.612,-3.589,.31,.042,colour)
+ }
+}
+function powerCourierMesh(a,seconds){
+ // Purpose-built original station courier: six low-poly cuboids, no imported
+ // character art, colliders or interaction. This is merely local ambience.
+ const {x,z,colour,index,travelling,angle}=a,step=travelling?sin(seconds*9+index*2.4):0;
+ const bob=Math.abs(step)*.032,dx=sin(angle),dz=cos(angle)
+ tile(x,.057,z,.42,.33,'#172136');
+ for(let side of [-1,1]){
+  const s=side*step*.10;
+  block(x+side*.083+s*dx,.067+Math.max(0,s)*.36,z+s*dz,.13,.21,.16,navy)
+ }
+ block(x,.24+bob,z,.33,.29,.25,colour);
+ block(x,.43+bob,z,.39,.31,.29,'#4c6378');
+ rect(x,.51+bob,z+.153,.30,.14,navy);
+ rect(x-.06,.57+bob,z+.157,.054,.055,colour);
+ rect(x+.06,.57+bob,z+.157,.054,.055,cream);
+ block(x,.21+bob,z-.15,.29,.27,.13,'#c6a576');
+}
+function powerJunctionMotion(seconds=t){
+ if(area!==8||powerJunctionReducedMotion||!powerJunctionLanes.length)return;
+ // The renderer already has a bounded reusable moving buffer. At most eight
+ // pulse strips and three couriers add a small amount of geometry in this room.
+ for(const lane of powerJunctionLanes){
+  if(Math.abs(view.x-lane.x)>10.5)continue;
+  const selected=target?.romId===lane.id||near?.romId===lane.id;
+  const length=lane.pathLength;
+  const phase=((seconds*.92+(lane.seed%17)*.3)%length+length)%length;
+  const p=powerPathSample(lane.path,length-phase);
+  tile(p.x,.057,p.z,.16,.19,selected?cream:lane.colour);
+  if(selected){
+   rim(lane.x,.061,-2.6,.53,.052,lane.colour,16);
+   light(lane.x,1.55,-3.42,.68,lane.colour,.15)
+  }
+ }
+ for(const a of powerTrafficAt(seconds)){
+  // Omit very distant geometry only; all route calculations remain the same.
+  if(Math.abs(view.x-a.x)>10.5)continue;
+  powerCourierMesh(a,seconds)
+ }
+}
 function powerHall(){
  powerRoomShell(22.15,10.2,'#3c4057',ice);
  // The entire rear wall reads as one elongated extension assembly.
@@ -191,6 +312,7 @@ function powerHall(){
   tile(0,.021,s*2.0,20.8,.05,s<0?cream:ice);
   for(let j=-10;j<10;j++)tile(j+.25,.024,s*2.0,.23,.23,'#5e6276');
  }
+ powerLiveLanes();
  powerHazard(0,-3.23,20.7);
  for(let j=0;j<3;j++)powerPortal(-6.4+j*6.4,3.5,j);
  const utility=[[-9.2,1.0,'COMMUNITY',sky],[9.2,1.0,'SOCKET BANK',cream]];

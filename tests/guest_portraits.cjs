@@ -19,4 +19,15 @@ const relinked={...profile,grantRevision:'2'}
 check(!e('guestSpriteRecordMatches',relinked,'Mario',b))
 check(e('guestSpriteBinding',relinked,{...r,grantRevision:'2'})?.revision==='2')
 check(e('guestSpriteKey','a:b','c')!==e('guestSpriteKey','a','b:c'))
+const yp={...profile,id:'yellow',file:'Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb',size:1048576}
+const yr={...r,label:'Pikachu · Pokémon Yellow',palette:'DMG-D0'}
+const yb=e('guestSpriteBinding',yp,yr)
+check(yb?.speaker==='Pikachu'&&yb.palette==='DMG-D0')
+check(e('guestSpriteRecordMatches',yp,'Pikachu',yb))
+check(!e('guestSpriteRecordMatches',{...yp,grantRevision:'2'},'Pikachu',yb))
+check(!e('guestSpriteRecordMatches',yp,'Mario',yb))
+check(e('guestSpriteBinding',yp,{...yr,palette:'DMG-E4'})===null)
+check(e('guestSpriteBinding',yp,{...yr,palette:undefined})===null)
+check(e('guestSpriteBinding',yp,{...yr,label:r.label})===null)
+check(e('guestSpriteBinding',profile,yr)===null)
 console.log('GUEST_PORTRAIT_PASS '+checks+' synthetic binding/revision/identity checks; no artwork fixture embedded')

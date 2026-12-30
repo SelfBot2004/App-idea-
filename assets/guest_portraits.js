@@ -9,10 +9,11 @@ function guestSpriteBinding(p,r){
  if(!hit||p.size!==hit.file.size)return null
  const label=r.label
  let speaker=null
- if(hit.group.id==='mario'&&hit.file.name==='Super Mario Land (World) (Rev 1).gb'&&label==='Mario · Super Mario Land (World) (Rev 1)')speaker='Mario'
+ if(hit.group.id==='mario'&&hit.file.name==='Super Mario Land (World) (Rev 1).gb'&&label==='Mario · Super Mario Land (World) (Rev 1)'&&(r.palette===undefined||r.palette==='DMG-E4'))speaker='Mario'
+ if(hit.group.id==='pokemon'&&hit.file.name==='Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb'&&label==='Pikachu · Pokémon Yellow'&&r.palette==='DMG-D0')speaker='Pikachu'
  if(!speaker)return null
  try{verifiedSpritePixels(r)}catch{return null}
- return {v:1,id:p.id,revision:rev,file:hit.file.name,speaker,label,pixels:r.pixels,width:r.width,height:r.height}
+ return {v:1,id:p.id,revision:rev,file:hit.file.name,speaker,label,palette:r.palette||'DMG-E4',pixels:r.pixels,width:r.width,height:r.height}
 }
 function guestSpriteKey(id,speaker){return 'guest-portrait-v1:'+encodeURIComponent(id)+':'+encodeURIComponent(speaker)}
 function guestSpriteRecordMatches(p,speaker,record){

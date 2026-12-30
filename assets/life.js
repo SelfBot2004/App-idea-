@@ -65,6 +65,7 @@ function journal(){
  syncLife();add('p','Signal Rush best: '+save.bests+'   ·   Scenes heard: '+save.seen.length)
  add('p',lifeState.attended+' event visits · '+lifeState.residents.filter(r=>r.points>=30).length+' friends')
  btn('What’s on',eventsMenu)
+ if(typeof appendPassportKeepsake==='function')appendPassportKeepsake()
  const visitor=NightLife.visitor(lifeState,Date.now());if(visitor)add('p',cast[visitor.i]+(visitor.active?' is visiting Flat 07.':' is coming to Flat 07 shortly.'))
  btn('Invite a neighbour',inviteNeighbour)
  btn('Wardrobe',wardrobe);btn('Station map',mapMenu)
@@ -192,6 +193,7 @@ function robot(x,z,i,angle,step,walk){
 }
 function movingParts(){
  shimmer()
+ if(area===8&&typeof powerJunctionMotion==='function')powerJunctionMotion()
  if(area<0)tram();else if(area===7)movingRail()
  if(area===5)for(let j=0;j<33;j++)rect(-2.56+j*.16,1.63,-5.91,.082,.25+.72*Math.abs(sin(j*.58+t*2.7)),j%4===0?rose:ice)
  if(area===1)for(let j=0;j<20;j++){

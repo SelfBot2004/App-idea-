@@ -38,6 +38,7 @@ function programmeMenu(){
   add('small',p.description)
  }
  btn('Back to all sessions',archive)
+ if(typeof v06ProgrammePolishMenu==='function')v06ProgrammePolishMenu()
 }
 function programmeDetails(id){
  currentProgramme=null

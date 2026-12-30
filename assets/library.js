@@ -162,6 +162,7 @@ function library(view=cabinetView){
  const full=btn('Full library',()=>library('all'));full.setAttribute('aria-pressed',String(currentView==='all'))
  add('p',powerRoms.length+' active power socket'+(powerRoms.length===1?'':'s')+' · folder links use the curated selection; manual links remain featured. All linked games stay in the vault.')
  add('p',roms.length+' local cabinet'+(roms.length===1?'':'s')+' · '+(roms.length?Math.ceil(roms.length/8):0)+' banks')
+ if(typeof arcadePassport==='function')btn('Arcade passport',()=>arcadePassport('notes'))
  if(!roms.length){add('p','No games linked yet. Add a document from your Android Files picker.');return}
  const search=add('input','');search.placeholder='Search titles or systems';search.setAttribute('aria-label','Search linked games')
  const systems=[...new Set(cabinetProfiles.flatMap(p=>[p.system||'Auto / unknown',p.header?.family].filter(Boolean)))].sort()
@@ -248,6 +249,8 @@ function game(id,name){
  btn('All cabinets',()=>library('all'))
  if(typeof appendCabinetStory==='function')appendCabinetStory(id,p.title||name)
  if(typeof appendGuestProfile==='function')appendGuestProfile(p)
+ if(typeof appendPassportProfile==='function')appendPassportProfile(p)
+ if(typeof v06CabinetPolish==='function')v06CabinetPolish()
 }
 function cabinetSelect(label,opts,value){
  add('small',label);let s=add('select','');s.setAttribute('aria-label',label)

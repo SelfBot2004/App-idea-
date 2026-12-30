@@ -4,6 +4,9 @@ const c={Uint8ClampedArray,atob};vm.createContext(c);vm.runInContext(source,c);
 const p=Buffer.alloc(256);p[0]=0;p[1]=1;p[2]=2;p[3]=3;
 const good={width:16,height:16,label:'Synthetic example',pixels:p.toString('base64'),grantRevision:'1'};
 assert.deepStrictEqual(Array.from(c.verifiedSpritePixels(good).slice(0,16)),[0,0,0,0,153,153,153,255,85,85,85,255,0,0,0,255]);
+assert.deepStrictEqual(Array.from(c.verifiedSpritePixels({...good,palette:'DMG-D0'}).slice(0,16)),[0,0,0,0,255,255,255,255,153,153,153,255,0,0,0,255]);
+assert.deepStrictEqual(Array.from(c.verifiedSpritePixels({...good,palette:'DMG-E4'}).slice(0,16)),[0,0,0,0,153,153,153,255,85,85,85,255,0,0,0,255]);
+assert.throws(()=>c.verifiedSpritePixels({...good,palette:'bad'}));
 for(const bad of [{...good,width:15},{...good,pixels:''},{...good,label:''},{...good, pixels:Buffer.alloc(256,4).toString('base64')}])assert.throws(()=>c.verifiedSpritePixels(bad));
 for(const invalid of [null,undefined,'0','01','-1',0,1.5,Number.MAX_SAFE_INTEGER+1,{},'0x1'])assert.strictEqual(c.verifiedSpriteRevision({grantRevision:invalid}),null)
 assert.strictEqual(c.verifiedSpriteRevision({grantRevision:'123'}),'123')

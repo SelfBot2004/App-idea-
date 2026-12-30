@@ -105,9 +105,199 @@ const guestScenes=Object.freeze([
  choices:[['Write one next step',[['Huang Lee','I can make a short note for tomorrow.'],['Kit','Keep it manageable.'],['Mica','Then you can put it away for tonight.'],['Huang Lee','Good. A little less to carry.']]],['Keep the evening private',[['Huang Lee','I do not want to explain everything.'],['Kit','You do not have to.'],['Mica','There is a seat and a cup.'],['Huang Lee','That will do.']]]]},
  {id:'gta-vic',groups:['gta'],titles:{gta:['Grand Theft Auto: Vice City Stories']},title:'A table without obligations',pace:'medium',topic:'Setting boundaries',lines:[
  ['Victor Vance','Do I have to help run this lounge if I sit here?'],['Mica','No. It is just a room to spend your evening in.'],['Victor Vance','I am rather used to someone needing a favour.'],['Mica','A favour is still something you can choose.'],['Kit','You can say you have only a few minutes.'],['Victor Vance','That seems straightforward when you say it.'],['Kit','It becomes easier if you practise it on small requests.'],['Mica','Would you like tea?'],['Victor Vance','Yes. I would like tea. No errands.'],['Mica','One tea and no errands.'],['Victor Vance','That is a surprisingly good arrangement.'],['Kit','There was no negotiation needed.'],['Victor Vance','Maybe I should remember that.'],['Mica','Take the chair while it is free.']],
- choices:[['Say what you can offer',[['Victor Vance','I have a little time, but not the whole evening.'],['Kit','That is a clear and reasonable answer.'],['Mica','People can plan around it.']]],['Decline an extra task',[['Victor Vance','Not tonight. I need a break.'],['Kit','You can leave it there.'],['Mica','The cup is still yours.']]]]}
+ choices:[['Say what you can offer',[['Victor Vance','I have a little time, but not the whole evening.'],['Kit','That is a clear and reasonable answer.'],['Mica','People can plan around it.']]],['Decline an extra task',[['Victor Vance','Not tonight. I need a break.'],['Kit','You can leave it there.'],['Mica','The cup is still yours.']]]]},
+ {"id":"pokemon-yellow-first-steps","groups":["pokemon"],"titles":{"pokemon":["Pokémon Yellow"]},"title":"Yellow: your first evening in Pallet Town","pace":"long","topic":"Beginner guide 1 · Starting and saving","guide":true,"lines":[["Professor Oak","Welcome to the junction's little beginners' table. Never played Pokémon before? That is exactly who this is for."],
+  ["Pikachu","[Pushes a yellow paper cartridge towards the middle of the table.]"],
+  ["Pip","I brought a notebook but no checklist. What is Pokémon actually about?"],
+  ["Professor Oak","You explore a region, meet creatures called Pokémon, build a team and choose their moves in turn-based battles."],
+  ["Kit","Think of it as exploring a new place with companions, rather than a race to the end."],
+  ["Professor Oak","For this particular game, Pokémon Yellow, your first partner is Pikachu. It is a different beginning from FireRed."],
+  ["Pikachu","[Sits upright, looking pleased with the introduction.]"],
+  ["Professor Oak","Use your emulator's controls: directional input moves your character; the game's A button generally confirms or talks, and B cancels."],
+  ["Pip","So if nobody has told me which physical button is A, I check the emulator's own mapping?"],
+  ["Professor Oak","Exactly. Nightshift cannot tell whether your controller or emulator uses the same layout."],
+  ["Kit","Start a New Game in the emulator if you do not have progress. If you already have a save you want to keep, choose Continue instead."],
+  ["Professor Oak","Keep that save safe; starting again can overwrite it when you save. The station cannot restore or edit it."],
+  ["Pip","What do I do if I do not know my way out of the starting area?"],
+  ["Professor Oak","In a new Yellow game, walk outside your home and explore the north edge of Pallet Town. The story introduces you to the lab and your first partner."],
+  ["Pikachu","[Points at a paper drawing of long grass, then at the professor.]"],
+  ["Professor Oak","Follow the game's dialogue. Talk to people and read the messages rather than rushing through them. It is okay to get a little lost."],
+  ["Pip","When the battle screen appears, do I have to attack quickly?"],
+  ["Professor Oak","No. You choose a move or another available action, then the turn plays out. There is no need to mash a button."],
+  ["Kit","So a good first goal is simply to meet Pikachu and see what a turn is like."],
+  ["Professor Oak","Yes. When you have control again, the game's Start menu offers a Save option. Choose it and follow the game's confirmation prompts."],
+  ["Pip","And emulator save states are different from saving in the actual game?"],
+  ["Professor Oak","They are separate mechanisms. Learn the normal Save menu first; if you use save states too, keep track of which slot and when it was made."],
+  ["Pikachu","[Offers Pip a pencil and waits while the notebook is closed.]"],
+  ["Kit","You do not need to know every Pokémon, type or route tonight. We have another table about those later."],
+  ["Professor Oak","For now, we are only imagining a lesson here. I have not seen your game or started anything for you."],
+  ["Pip","One small adventure, then a proper save. That sounds much less overwhelming."]],"choices":[["Try one small first goal",[["Professor Oak","Open the linked game yourself, meet your first partner and learn how to choose an action."],["Pikachu","[Gives a cheerful wave from the table.]"],["Kit","If you feel lost, return to a familiar spot before exploring further. You set the pace."],["Pip","And when I finish, I will save in the game before closing it."],["Professor Oak","Good. We will be here whenever you want the next beginner table."]]],["Get comfortable with the controls first",[["Kit","Check the emulator's visible controller mapping or touch overlay. Nothing here changes it."],["Professor Oak","Try walking a little indoors, talking to a character and opening the Start menu."],["Pip","So I learn where confirm and cancel are, without being in a hurry."],["Pikachu","[Taps the edge of the paper map with a paw.]"],["Kit","Exactly. That is a useful first session all by itself."]]]]},
+ {"id":"pokemon-yellow-first-catch","groups":["pokemon"],"titles":{"pokemon":["Pokémon Yellow"]},"title":"Yellow: a ball, a battle and a new friend","pace":"medium","topic":"Beginner guide 2 · Wild encounters and catching","guide":true,"lines":[["Pip","I drew six circles on this card. Is that how many Pokémon I need immediately?"],
+  ["Professor Oak","Not immediately. A party can hold up to six. One or two can be a perfectly sensible beginning."],
+  ["Pikachu","[Sits in one of the paper circles.]"],
+  ["Professor Oak","Wild Pokémon can appear when you explore areas such as tall grass. The game enters a battle when you encounter one."],
+  ["Pip","Do I win the Pokémon by defeating it?"],
+  ["Professor Oak","No. If you want to catch it, usually weaken its HP without making it faint, then throw a Poké Ball from your item menu."],
+  ["Pikachu","[Moves the little paper ball nearer the wild Pokémon drawing.]"],
+  ["Professor Oak","A low amount of HP helps a catch, but success is not guaranteed. A ball can fail."],
+  ["Kit","If you accidentally defeat one, that is not the end of your adventure. There are other encounters."],
+  ["Pip","What if my attack is too powerful?"],
+  ["Professor Oak","Try a weaker move if you have one. You can also leave many wild battles using Run, though it may not succeed immediately."],
+  ["Kit","A trainer battle is different. Do not expect to run away or catch another trainer's Pokémon."],
+  ["Pip","And where do the balls come from?"],
+  ["Professor Oak","Visit a Poké Mart once the game allows you to buy them. The early story sends you towards Viridian City and back to the professor with a parcel."],
+  ["Pikachu","[Holds the tiny paper parcel above the notebook.]"],
+  ["Professor Oak","Follow that little errand, talk to townspeople and check what is available at the shop."],
+  ["Pip","When I catch one, do I need to use it immediately?"],
+  ["Professor Oak","No. You can choose which party Pokémon to send into battle, and see their information through the Pokémon menu."],
+  ["Kit","Choose a new companion because you are curious about it, not because someone says you must collect everything."],
+  ["Professor Oak","Your Pokédex can keep a record of Pokémon seen and owned; filling it is a long-term optional challenge."],
+  ["Pikachu","[Makes room in the next paper circle.]"],
+  ["Pip","One new companion is enough to make the next walk feel different."]],"choices":[["Practise catching one wild Pokémon",[["Professor Oak","Once you have balls, choose an early wild encounter and watch its HP as you choose a move."],["Kit","If the ball fails, decide calmly whether to try again, attack again or leave."],["Pip","I can look at the party menu afterwards and see what changed."],["Pikachu","[Nudges the notebook towards Pip.]"]]],["Learn battling before catching",[["Professor Oak","That is fine too. Observe the move menu, the HP display and how the turns resolve."],["Kit","Take a break and heal when your team is running low."],["Pip","I will come back to catching once I am comfortable with the battle screen."],["Professor Oak","The game does not require you to learn everything in the same encounter."]]]]},
+ {"id":"pokemon-yellow-rock-gym","groups":["pokemon"],"titles":{"pokemon":["Pokémon Yellow"]},"title":"Yellow: Brock's paper battlefield","pace":"long","topic":"Beginner guide 3 · Types, moves and the first gym","guide":true,"lines":[["Brock","Someone has drawn my gym on a napkin. This is quite a small mountain."],
+  ["Pikachu","[Places a little lightning-shaped paper token at the entrance.]"],
+  ["Pip","I am told Pikachu is my starter. Surely that is all I need for the first gym?"],
+  ["Brock","Pikachu is a good companion. But my Pokémon include both Rock and Ground types, and Ground types are immune to Electric moves."],
+  ["Pikachu","[Turns the lightning token over in its paws.]"],
+  ["Brock","The battle message is useful information: if a move has no effect, trying the identical move again will not change the usual type matchup."],
+  ["Professor Oak","Every move has a type of its own. The best choice is not always the same type as the Pokémon using it."],
+  ["Pip","So I should get rid of Pikachu?"],
+  ["Brock","No! Bring companions with other useful moves. Keep Pikachu for encounters where its abilities suit the situation."],
+  ["Pikachu","[Settles beside the edge of the paper battlefield.]"],
+  ["Professor Oak","Against Rock and Ground combinations such as those at this gym, Water and Grass attacks are particularly effective. Fighting attacks can help against Rock too."],
+  ["Pip","But do I have any of those before I get there?"],
+  ["Brock","In Yellow you can explore the early routes and build a small team. Mankey can be found on Route 22, west of Viridian City, for example."],
+  ["Professor Oak","Check the moves a Pokémon actually knows and let your team grow through ordinary battles. A useful species without its useful move is not a complete strategy."],
+  ["Kit","You do not need to catch everything on the route. One suitable companion and time to practise can be enough to begin."],
+  ["Pip","What about the health bar? I nearly forgot why it was there."],
+  ["Professor Oak","HP means Hit Points. If a Pokémon runs out, it faints and cannot battle until it is revived or healed."],
+  ["Brock","A Pokémon Center can restore your team between attempts. There is a center in Pewter City, so you do not need to stay in the gym when unprepared."],
+  ["Pip","Then there is that other number next to moves. PP?"],
+  ["Professor Oak","Power Points are the number of uses remaining for a particular move. The Pokémon Center replenishes those when it heals your team."],
+  ["Brock","That is why a quick stop before a gym can be more helpful than another battle while everything is exhausted."],
+  ["Pikachu","[Pushes a little paper cup marked Rest towards Pip.]"],
+  ["Pip","What do I do if the opponent has a higher level?"],
+  ["Brock","Level matters, but the matchup and the moves available also matter. Watch the in-game messages and the HP changes."],
+  ["Professor Oak","If your team is struggling, leave when you can, heal and learn from an ordinary encounter. No need to spend the evening losing the same gym battle."],
+  ["Kit","And save before you go somewhere new, using the normal in-game menu."],
+  ["Brock","When you feel ready, try the gym. The outcome belongs to your actual game, not to our paper lesson."],
+  ["Pip","I thought I needed a perfect team. Now I just need to understand why a move works."],
+  ["Pikachu","[Taps the lightning token and then the other move tokens.]"],
+  ["Brock","That is the spirit. Notice the difference, then choose a different action."],
+  ["Professor Oak","You can learn more type matchups a few at a time. There is no requirement to memorise the entire chart."],
+  ["Kit","Fold the battlefield away for now. Nothing about this first gym needs to spoil the rest of the adventure."]],"choices":[["Build a small team before Brock",[["Brock","Explore an early route and look at the moves of the Pokémon you meet."],["Professor Oak","For this first gym, a suitable backup is more useful than an entire party of similar attackers."],["Pikachu","[Leaves space beside the lightning token.]"],["Kit","When you have a plan, heal and save before attempting the gym."],["Brock","Do not mistake our lesson for a guaranteed win. Pay attention to what happens in your own game."]]],["Learn through one real attempt",[["Brock","Read the matchup messages and watch how much damage each move does."],["Professor Oak","If an Electric move has no effect, try a suitable different move or switch Pokémon rather than repeating it."],["Pip","If I am not ready, I can return to the center and change my plan."],["Pikachu","[Nods towards the paper cup marked Rest.]"],["Kit","One attempt can teach you something even if it does not end in a badge."]]]]},
+ {"id":"pokemon-yellow-team-menu","groups":["pokemon"],"titles":{"pokemon":["Pokémon Yellow"]},"title":"Yellow: the little travelling team","pace":"short","topic":"Beginner guide 4 · Party, healing and exploring","guide":true,"lines":[["Misty","I hear the beginners' table has collected rather a lot of paper Pokémon."],
+  ["Pip","And now I do not know which of them ought to go first."],
+  ["Misty","The Pokémon menu lets you look at your party. You can see their health and other information, and change the party order."],
+  ["Pikachu","[Moves to the side so the other paper tokens are visible.]"],
+  ["Misty","The first available party member leads you into battle. Experiment with an order that makes sense for the area."],
+  ["Pip","Is it bad to swap someone out when a battle is going poorly?"],
+  ["Misty","Changing Pokémon is a normal part of a battle. It generally takes a turn, so think about what the opponent might do."],
+  ["Professor Oak","Outside battles, use Pokémon Centers when your party is weak. Healing items can also be useful on the road."],
+  ["Kit","Look at your bag in the game's menu before leaving a town. You can see what you have rather than guessing."],
+  ["Pip","Can I use everything from the bag whenever I like?"],
+  ["Professor Oak","Some items have specific uses. Read the item and game messages, and save before experimenting with something you do not understand."],
+  ["Misty","There is no need to use a rare item just because it is there. You can carry it until you know when it helps."],
+  ["Pikachu","[Looks at the paper bag, then closes its flap.]"],
+  ["Pip","I think my next destination will simply be the next town."],
+  ["Kit","A good choice. Speak to people there and explore a little, rather than checking a giant walkthrough for every step."],
+  ["Misty","Come back to a beginners' table when you have questions. No spoilers for the rest of the story from me."],
+  ["Professor Oak","Do remember to save through the game itself."],
+  ["Pip","A team that is comfortable travelling together. I like that idea."]],"choices":[]},
+ {"id":"mario-world-yoshi","groups":["mario"],"titles":{"mario":["Super Mario World"]},"title":"Mario, Luigi and the folding map","pace":"medium","topic":"Exploring Super Mario World and choosing a different route","lines":[["Mario","Luigi has drawn a fresh path across Dinosaur Land on this café napkin."],
+  ["Luigi","I drew the path we were on. There were a few extra turns I wanted to remember."],
+  ["Yoshi","[Examines the little green hill drawn on the corner.]"],
+  ["Mario","I thought the important part was reaching the goal."],
+  ["Luigi","Sometimes a course with an alternate exit opens a different route on the world map. Getting one ending does not mean there is nothing else to see."],
+  ["Kit","So you can come back to a place without assuming you have failed the first visit."],
+  ["Mario","That is a nice excuse to go somewhere familiar. What about our friend here?"],
+  ["Yoshi","[Points to the spot where the drawing shows a round fruit.]"],
+  ["Luigi","Yoshi changes how you approach a course. You can ride along when Yoshi is available, rather than treating every jump exactly the same."],
+  ["Mario","And sometimes being on foot makes it easier to investigate a corner."],
+  ["Kit","The route can suit the companion, rather than the companion always having to suit the route."],
+  ["Luigi","I used to assume that if I could not find a second path in a course immediately, I should try harder in the same place."],
+  ["Mario","You might have missed a small clue while running through."],
+  ["Yoshi","[Looks under the fold in the map.]"],
+  ["Luigi","Exactly. Sometimes the answer is simply noticing what was there."],
+  ["Pip","Can we keep the map folded like that? One panel for a first trip and another for a return visit?"],
+  ["Mario","That sounds much better than crossing every place off forever."],
+  ["Luigi","One goal, then a little exploration when we feel like it."],
+  ["Yoshi","[Pushes the unused panel back into the folded map.]"],
+  ["Kit","And no one at this table knows which exits the player has found. They can tell their own story if they wish."]],"choices":[["Follow the main route tonight",[["Mario","Take the obvious exit first, then save whenever the game provides the opportunity."],["Luigi","The other path can wait until you are curious about it."],["Yoshi","[Nods beside the folded map.]"],["Kit","Leaving some exploration for next time makes another visit worth having."]]],["Revisit one familiar course",[["Luigi","Try a different approach in a course you already know, instead of assuming every exit looks the same."],["Mario","Watch the surroundings and pay attention to what a new power-up or companion changes."],["Pip","I can draw a question mark instead of demanding a complete map."],["Kit","You can enjoy searching without looking up every secret."]]]]},
+ {"id":"sonic2-two-speeds","groups":["sonic"],"titles":{"sonic":["Sonic the Hedgehog 2"]},"title":"The two-speed workshop","pace":"medium","topic":"Sonic 2, teamwork, momentum and two-player expectations","lines":[["Sonic","Tails has put two ramps on Tess's cardboard obstacle course."],
+  ["Tails","One is long and smooth, the other bends sharply. I wanted to see where the model would roll."],
+  ["Sonic","The long one. Easy. Next question."],
+  ["Tess","Try the little model first. That is why I gave it wheels."],
+  ["Tails","It rolls further along the long ramp, but the short bend leads towards the next platform."],
+  ["Sonic","Ah. So going as fast as possible is not always the interesting way through."],
+  ["Tails","Exactly. In Sonic 2 the ground, slopes and jumps can affect momentum. If you slow down for a tricky bit, there is no need to feel bad about it."],
+  ["Sonic","I do rather like a good run-up when there is room for one."],
+  ["Tess","Can both of you fit on that little platform at the bottom?"],
+  ["Tails","In the original single-player Sonic-and-Tails setup, a second controller can join in locally as Tails if the emulator supports it."],
+  ["Sonic","Though I hope whoever takes Tails knows the camera usually follows my route."],
+  ["Tails","And the player's connected controller setup is their emulator's own job, not something this station has already arranged."],
+  ["Tess","So work out the rules together before someone thinks they are stuck."],
+  ["Sonic","I suppose I could leave a little room before the next dash."],
+  ["Tails","You can try a solo game as well. A companion is not a requirement to enjoy the levels."],
+  ["Sonic","I will take a slow lap of this little model. Just once."],
+  ["Tails","That was quick."],
+  ["Sonic","I said slow, not completely motionless."],
+  ["Tess","Both ramps are still here next time."],
+  ["Tails","Then we could try making a different little route tomorrow."]],"choices":[["Learn momentum before chasing speed",[["Sonic","Choose a familiar section and notice how it feels entering a slope at different speeds."],["Tails","If a jump keeps going wrong, adjust your approach instead of simply holding the same direction."],["Tess","One smooth attempt is more interesting than ten rushed ones."]]],["Try a shared route",[["Tails","Check whether your local emulator supports two controllers and how it assigns the second player."],["Sonic","Agree who is leading the route before hitting the first hill."],["Tess","If the camera makes it awkward, choose another way to play together rather than assuming either of you is doing something wrong."]]]]},
+ {"id":"cross-dk-tails","groups":["donkeykong","sonic"],"titles":{"donkeykong":["Donkey Kong Country"],"sonic":["Sonic the Hedgehog 2"]},"title":"Second player, first opinion","pace":"long","topic":"Two-platformer conversation about partners and patience","lines":[["Diddy Kong","I would like to make a sign for the second chair at the arcade table."],
+  ["Tails","What will it say?"],
+  ["Diddy Kong","Not just the little one who follows."],
+  ["Donkey Kong","[Puts two matching chairs at the table.]"],
+  ["Sonic","The player who gets involved should understand the arrangement, not just find out halfway through."],
+  ["Tails","It depends on the game. My local companion role in Sonic 2 does not work like Donkey Kong Country's team mode."],
+  ["Diddy Kong","Right. In Country, the mode and the characters available affect whose turn it is, and either of us can be the active Kong."],
+  ["Donkey Kong","[Moves a banana-shaped token between the two chairs.]"],
+  ["Diddy Kong","The two Kongs are not identical, either. Donkey is heavier; I am more nimble."],
+  ["Tails","Different strengths make different sections interesting."],
+  ["Sonic","Does your map have shortcuts?"],
+  ["Diddy Kong","It has hidden places and alternate little detours. Some make sense when you return with a fresh eye."],
+  ["Donkey Kong","[Lifts a cardboard barrel and waits for someone to look at it.]"],
+  ["Tails","There is the clue. An object is not always just scenery."],
+  ["Diddy Kong","But we need not tell a newcomer where every secret is before they play."],
+  ["Sonic","Fair. Discovering it oneself is much more fun than watching someone who has already memorised it."],
+  ["Tails","When we used to make two-player plans, we could never agree whether to charge into the next area or stop and look around."],
+  ["Diddy Kong","What if we agree that the person holding the active turn chooses the approach?"],
+  ["Donkey Kong","[Nods, then passes the cardboard barrel gently across the table.]"],
+  ["Sonic","And the person watching can point out a clue instead of demanding that the lead player obey it."],
+  ["Tails","I like that. A hint is an offer, not an instruction."],
+  ["Diddy Kong","It should also be fine to play alone sometimes."],
+  ["Donkey Kong","[Sets the two matching chairs by the window.]"],
+  ["Sonic","Two seats, no argument about whose chair is the important one."],
+  ["Tails","Then when someone invites a friend to try the games, they can choose the mode together."],
+  ["Diddy Kong","And check which controller talks to which player in the emulator first."],
+  ["Donkey Kong","[Places a little shared snack between the chairs.]"],
+  ["Sonic","That settles the sign. Two players, plenty of opinions."]],"choices":[["Agree on how to share a game",[["Diddy Kong","Check the actual multiplayer modes and controller assignments before offering someone the second chair."],["Tails","Explain what a second player can control, and what the main camera follows, in that game."],["Sonic","Agree on a small goal rather than a long compulsory play session."],["Donkey Kong","[Pulls up the second chair.]"]]],["Take turns and offer optional hints",[["Tails","Let the person playing decide whether they want a clue."],["Diddy Kong","If they want to try their own route, that is part of the fun."],["Sonic","Watch for the good runs and the funny mistakes, not only the fastest route."],["Donkey Kong","[Passes the token to the other chair.]"]]]]},
+ {"id":"cross-pacman-kirby-games","groups":["pacman","kirby"],"titles":{"pacman":["Pac-Man 2: The New Adventures"],"kirby":["Kirby Super Star"]},"title":"The cabinet that was not the maze","pace":"long","topic":"Two recognisable characters from very different kinds of games","lines":[["Pac-Man","Someone has stuck a little paper maze on my cabinet label again."],
+  ["Kirby","[Looks at the maze and then at the cabinet's much longer title.]"],
+  ["Mica","That is not the game linked on this evening's roster."],
+  ["Pac-Man","Exactly. Pac-Man 2: The New Adventures is an adventure that does not play like the original maze game at all."],
+  ["Kirby","[Turns the paper maze over and finds a drawing of a house.]"],
+  ["Pac-Man","In that adventure you influence me and the things around me, instead of steering me directly around a maze."],
+  ["Pip","I might have spent five minutes pressing directions and wondering why it was going wrong."],
+  ["Pac-Man","That is why a title is useful. Do not let a familiar character persuade you that every game plays alike."],
+  ["Kirby","[Places a little star beside several smaller coloured cards.]"],
+  ["Mica","Kirby Super Star is a good example too. It is a collection of adventures rather than one identical kind of level from start to finish."],
+  ["Pip","I could try one of those adventures, learn what the buttons do, and come back for another later."],
+  ["Pac-Man","That sounds nicer than expecting the whole thing to behave like your last favourite game."],
+  ["Kirby","[Lifts a tiny paper crown and sets it on a different coloured card.]"],
+  ["Mica","In the main action adventures, different copy abilities can give Kirby different ways of moving or attacking."],
+  ["Pip","So when something changes, I should look at what the game is actually telling me."],
+  ["Pac-Man","And not assume that the controller is broken simply because my own game works in an unusual way."],
+  ["Kirby","[Nods and slides the star card towards Pip.]"],
+  ["Mica","The first visit can be a five-minute experiment. There does not need to be a speed record or complete route."],
+  ["Pac-Man","You can leave my cabinet if the adventure is not what you were expecting. The character is still welcome here."],
+  ["Kirby","[Points towards the lounge snacks.]"],
+  ["Pip","The two cabinets can be neighbours even if their games have almost nothing in common."],
+  ["Mica","That is precisely what makes the arcade interesting."],
+  ["Pac-Man","We should change that paper label from MAZE to ADVENTURE."],
+  ["Kirby","[Turns the sign the right way round.]"]],"choices":[["Try the adventure as something new",[["Pac-Man","Read how the game introduces its interactions. Experiment with how the character responds rather than treating it as direct maze control."],["Mica","A confusing first five minutes does not mean you have failed. Look at prompts and give it a chance."],["Pip","Then I can choose whether it suits the kind of game I want tonight."],["Kirby","[Gives a small approving wave.]"]]],["Sample a short Kirby adventure",[["Mica","Choose one of the available adventures in the game's own menu."],["Kirby","[Arranges the coloured cards without putting them in rank order.]"],["Pac-Man","Find out what interests you without trying to clear the whole collection immediately."],["Pip","One small adventure, then back to the junction."]]]]}
 ].map(q=>Object.freeze(q)))
-const guestSpeakerGroup=Object.freeze({'Mario':'mario','Sonic':'sonic','Pikachu':'pokemon','Pac-Man':'pacman','Link':'zelda','Ryu':'streetfighter','Donkey Kong':'donkeykong','Kirby':'kirby','X':'megaman','Wario':'warioware','Huang Lee':'gta','Victor Vance':'gta'})
+const guestSpeakerGroup=Object.freeze({'Mario':'mario','Sonic':'sonic','Pikachu':'pokemon','Pac-Man':'pacman','Link':'zelda','Ryu':'streetfighter','Donkey Kong':'donkeykong','Kirby':'kirby','X':'megaman','Wario':'warioware','Huang Lee':'gta','Victor Vance':'gta','Professor Oak':'pokemon','Brock':'pokemon','Misty':'pokemon','Luigi':'mario','Yoshi':'mario','Tails':'sonic','Diddy Kong':'donkeykong'})
 function guestActiveCabinets(){
  // Fail closed until the actual curated module and socket roster are loaded.
  if(typeof curatedFileMatch!=='function'||typeof curatedMatch!=='function'||typeof curatedTitleName!=='function'||typeof getPowerRoms!=='function'||typeof profileFor!=='function')return []
@@ -115,7 +305,7 @@ function guestActiveCabinets(){
  if(!Array.isArray(roster))return result
  for(const entry of roster){
   if(!Array.isArray(entry)||typeof entry[0]!=='string'||seen.has(entry[0]))continue
-  const p=profileFor(entry[0]);if(!p||p.id!==entry[0]||p.readable!==true)continue
+  const p=profileFor(entry[0]);if(!p||p.id!==entry[0]||p.readable!==true||typeof p.grantRevision!=='string'||!p.grantRevision)continue
   const hit=curatedFileMatch(p),row=curatedMatch(p);if(!hit||!Number.isSafeInteger(p.size)||p.size<=0||p.size!==hit.file.size||!row||row.id!==hit.group.id||!guestGroups.includes(row.id))continue
   seen.add(p.id);result.push({profile:p,row,title:curatedTitleName(p)})
  }
@@ -131,6 +321,24 @@ function guestSceneCabinets(scene,preferredId=null){
   selected[group]=cabinet
  }
  if(preferredId!==null&&!Object.values(selected).some(c=>c.profile.id===preferredId))return null
+ return selected
+}
+// A meeting must retain the exact cabinet documents selected at admission.
+// Do not silently replace a revoked/relinked cabinet with its franchise fallback.
+function guestCabinetFingerprint(c){
+ const p=c.profile
+ return JSON.stringify([p.id,p.grantRevision,p.source||'document',p.file,p.size,c.row.id,c.title])
+}
+function guestFreezeCabinets(cabins){
+ return Object.freeze(Object.fromEntries(Object.entries(cabins).map(([group,c])=>[group,guestCabinetFingerprint(c)])))
+}
+function guestFrozenCabinets(frozen){
+ const all=guestActiveCabinets(),selected={}
+ for(const [group,fingerprint] of Object.entries(frozen)){
+  const c=all.find(q=>q.row.id===group&&guestCabinetFingerprint(q)===fingerprint)
+  if(!c)return null
+  selected[group]=c
+ }
  return selected
 }
 function guestAvailableScenes(preferredId=null){return guestScenes.filter(scene=>guestSceneCabinets(scene,preferredId))}
@@ -152,12 +360,13 @@ function guestMeetingsMenu(preferredId=null){
  if(!scenes.length){add('p','No suitable active curated cabinet yet. Link and activate a matching game from your own local files.');btn('Game vault',library);return}
  add('p',scenes.length+' available conversations · '+new Set(matches.map(c=>c.row.id)).size+' active guest groups')
  if(preferredId)btn('All guest meetings',()=>guestMeetingsMenu())
- for(const scene of scenes){
+ for(const scene of [...scenes.filter(s=>s.guide),...scenes.filter(s=>!s.guide)]){
   const b=btn(scene.title+' · '+guestTime(guestDuration(scene)),()=>guestStoryDetails(scene.id,preferredId))
   b.dataset.guestScene=scene.id
-  add('small',scene.topic+' · '+scene.groups.map(g=>matches.find(c=>c.row.id===g)?.row.name||g).join(' + ')+(scene.choices.length?' · two optional advice endings':' · short visit'))
+  add('small',scene.topic+' · '+scene.groups.map(g=>matches.find(c=>c.row.id===g)?.row.name||g).join(' + ')+(scene.choices.length?' · two optional advice endings':' · no branching ending'))
  }
  btn('Game vault',library)
+ if(typeof v06GuestPolishMenu==='function')v06GuestPolishMenu(scenes,matches)
 }
 function appendGuestProfile(profile){
  if(!profile||!guestAvailableScenes(profile.id).length)return false
@@ -177,29 +386,33 @@ function guestStoryDetails(id,preferredId=null){
  add('p',Object.values(cabins).map(c=>c.title).join(' + '))
  add('p',scene.lines.length+' captions · '+guestTime(guestDuration(scene))+' paced base scene'+(scene.choices.length?' · optional branching advice ending':''))
  add('p','Fan-written captions; only your explicitly verified local sprite may accompany them. Character actions are imagined; no external game progress or official voice is claimed.')
+ if(scene.guide)add('p','Optional beginner guide for this exact game. General tips appear in fictional station dialogue; nothing here reads or changes your game, save or emulator controls.')
  btn('Read manually',()=>guestStartStory(id,'manual',preferredId)).className='go'
  btn('Play automatically',()=>guestStartStory(id,'auto',preferredId))
  btn('Back to guest meetings',()=>guestMeetingsMenu(preferredId))
+ if(typeof v06GuestPolishDetails==='function')v06GuestPolishDetails()
 }
 function guestStartStory(id,mode='manual',preferredId=null){
  guestClear();guestRefreshRoster()
- const scene=guestScenes.find(q=>q.id===id)
- if(!['manual','auto'].includes(mode)||!guestSceneCabinets(scene,preferredId))return guestMeetingsMenu(preferredId)
+ const scene=guestScenes.find(q=>q.id===id),admitted=guestSceneCabinets(scene,preferredId)
+ if(!['manual','auto'].includes(mode)||!admitted)return guestMeetingsMenu(preferredId)
+ const frozen=guestFreezeCabinets(admitted)
  let branch=null,index=0,viewToken=-1,state=mode
  const session={
   hide(){if(valid()&&state==='auto'){state='paused';draw()}},
   id:scene.id,
-  current(){if(!valid()||!guestSceneCabinets(scene,preferredId))return null;const list=branch===null?scene.lines:scene.choices[branch][1];const line=list[index];return line?{speaker:line[0],text:line[1],index,branch}:null}
+  current(){if(!valid())return null;guestRefreshRoster();if(!guestFrozenCabinets(frozen))return null;const list=branch===null?scene.lines:scene.choices[branch][1];const line=list[index];return line?{speaker:line[0],text:line[1],index,branch}:null}
  }
  function valid(){return currentGuestStory===session&&viewToken===token&&dlg.open}
  function cancelled(){
   guestClear();panel('Guest meeting unavailable')
-  add('p','An exact linked cabinet required for this fictional conversation is no longer active or readable. Playback stopped.')
+  add('p','An exact linked cabinet required for this fictional conversation changed, became inactive or is no longer readable. Playback stopped; no replacement cabinet was substituted.')
   btn('Back to guest meetings',()=>guestMeetingsMenu(preferredId))
  }
  function draw(){
-  guestRefreshRoster();const cabins=guestSceneCabinets(scene,preferredId)
+  guestRefreshRoster();const cabins=guestFrozenCabinets(frozen)
   if(!cabins)return cancelled()
+  const viewFocus=typeof v06GuestFocusCapture==='function'?v06GuestFocusCapture():null
   currentGuestStory=session;panel(scene.title);viewToken=token
   const list=branch===null?scene.lines:scene.choices[branch][1],item=list[index]
   add('small','FICTIONAL GUEST STORY · '+(branch===null?'SCENE':'ADVICE ENDING')+' · CAPTION '+(index+1)+' / '+list.length)
@@ -226,23 +439,25 @@ function guestStartStory(id,mode='manual',preferredId=null){
    if(state!=='manual')btn('Switch to manual',()=>setMode('manual'))
   }
   btn('Leave meeting',()=>guestMeetingsMenu(preferredId))
+  if(typeof v06GuestPolishPlayer==='function')v06GuestPolishPlayer(viewFocus)
   if(state==='auto'&&!document.hidden)active=setTimeout(()=>{if(valid()&&state==='auto'&&!document.hidden)advance(1)},guestPace[scene.pace])
  }
  function choose(i){
   if(!valid()||branch!==null||index!==scene.lines.length-1||!scene.choices[i])return
-  guestRefreshRoster();if(!guestSceneCabinets(scene,preferredId))return cancelled()
+  guestRefreshRoster();if(!guestFrozenCabinets(frozen))return cancelled()
   branch=i;index=0;state='manual';draw()
  }
  function setMode(m){if(!valid())return;state=m;draw()}
  function finish(){
   if(!valid())return
+  guestRefreshRoster();if(!guestFrozenCabinets(frozen))return cancelled()
   guestClear();panel('Guest meeting finished')
   add('p',scene.title+' has ended. No audio or background playback remains.')
   btn('Choose another guest meeting',()=>guestMeetingsMenu(preferredId)).className='go'
  }
  function advance(step){
   if(!valid())return
-  guestRefreshRoster();if(!guestSceneCabinets(scene,preferredId))return cancelled()
+  guestRefreshRoster();if(!guestFrozenCabinets(frozen))return cancelled()
   const list=branch===null?scene.lines:scene.choices[branch][1]
   if(index+step<0)return
   if(index+step>=list.length){

@@ -6,28 +6,32 @@ import java.security.MessageDigest;
 /** Exact-content recipes; local, explicit, read-only. Contains no cartridge or artwork bytes. */
 public final class RomSpriteRecipes {
  private RomSpriteRecipes() {}
- public static final int MAX_ROM_BYTES = 65536;
- private static final String SML_SHA = "49fbd2f61f953d5ef28cab73e357e524c3009ad19fcf30f6a9ee0ae273be41dc";
+ private static final int SML_BYTES=65536, YELLOW_BYTES=1048576;
+ public static final int MAX_ROM_BYTES=YELLOW_BYTES;
+ private static final String SML_SHA="49fbd2f61f953d5ef28cab73e357e524c3009ad19fcf30f6a9ee0ae273be41dc";
+ private static final String YELLOW_SHA="8cbaa499397e4f1a679c992ea9382a2dd7942ab398b48c19829c2d9529de47bf";
  public static final class Sprite {
   public final int width, height;
-  public final String label;
-  /** Index 0 transparent, 1 gray #999999, 2 gray #555555, 3 black. */
+  public final String label, palette;
+  /** Source 2bpp indices. Index zero is transparent. Palette identifies the observed DMG object palette. */
   public final byte[] pixels;
-  private Sprite(int width,int height,String label,byte[] pixels){
-   this.width=width;this.height=height;this.label=label;this.pixels=pixels;
+  private Sprite(int width,int height,String label,String palette,byte[] pixels){
+   this.width=width;this.height=height;this.label=label;this.palette=palette;this.pixels=pixels;
   }
  }
- private static byte[] exactCandidate(InputStream in)throws IOException{
-  byte[] b=new byte[MAX_ROM_BYTES];
-  int pos=0;
+ public static boolean supportsSize(long size){return size==SML_BYTES||size==YELLOW_BYTES;}
+ private static int readUpTo(InputStream in,byte[] b,int pos)throws IOException{
   while(pos<b.length){
    int n=in.read(b,pos,b.length-pos);
-   if(n<0)return null;
-   if(n==0){int v=in.read();if(v<0)return null;b[pos++]=(byte)v;}
+   if(n<0)return pos;
+   if(n==0){int v=in.read();if(v<0)return pos;b[pos++]=(byte)v;}
    else pos+=n;
   }
-  if(in.read()!=-1)return null;
-  return b;
+  return pos;
+ }
+ private static byte[] exactCandidate(InputStream in,int size)throws IOException{
+  byte[] b=new byte[size];
+  return readUpTo(in,b,0)==size&&in.read()==-1?b:null;
  }
  static String sha256(byte[] b)throws IOException{
   try{
@@ -37,25 +41,45 @@ public final class RomSpriteRecipes {
    return new String(out);
   }catch(java.security.NoSuchAlgorithmException e){throw new IOException("SHA-256 unavailable",e);}
  }
- /** Returns null if document length/content differs from the single verified revision.
-  * Never guesses based on filename or header. Caller owns stream and document permission.
-  */
+ /** Length and exact SHA guard. Unsupported sizes do not open or read a document. */
+ public static Sprite sprite(InputStream in,long size)throws IOException{
+  if(in==null)throw new IllegalArgumentException("Missing stream");
+  if(!supportsSize(size))return null;
+  return extract(exactCandidate(in,(int)size));
+ }
+ /** Bounded fallback for tests and callers without a provider size. */
  public static Sprite sprite(InputStream in)throws IOException{
   if(in==null)throw new IllegalArgumentException("Missing stream");
-  byte[] rom=exactCandidate(in);
-  if(rom==null || !SML_SHA.equals(sha256(rom)))return null;
+  byte[] first=new byte[SML_BYTES];
+  if(readUpTo(in,first,0)!=SML_BYTES)return null;
+  int extra=in.read();
+  if(extra==-1)return extract(first);
+  byte[] extended=new byte[YELLOW_BYTES];System.arraycopy(first,0,extended,0,first.length);extended[first.length]=(byte)extra;
+  return readUpTo(in,extended,first.length+1)==extended.length&&in.read()==-1?extract(extended):null;
+ }
+ private static Sprite extract(byte[] rom)throws IOException{
+  if(rom==null)return null;
   byte[] pixels=new byte[16*16];
-  // These four source offsets match actual live OAM tiles in world 1-1.
-  // Game Boy 2bpp: alternating low/high plane bytes per row, MSB first.
-  tile(rom,0x8032,pixels,16,0,0);
-  tile(rom,0x8042,pixels,16,8,0);
-  tile(rom,0x8132,pixels,16,0,8);
-  tile(rom,0x8142,pixels,16,8,8);
-  return new Sprite(16,16,"Mario · Super Mario Land (World) (Rev 1)",pixels);
+  String sha=sha256(rom);
+  if(rom.length==SML_BYTES&&SML_SHA.equals(sha)){
+   // These four source offsets match actual live OAM tiles in world 1-1.
+   tile(rom,0x8032,pixels,16,0,0);tile(rom,0x8042,pixels,16,8,0);
+   tile(rom,0x8132,pixels,16,0,8);tile(rom,0x8142,pixels,16,8,8);
+   return new Sprite(16,16,"Mario · Super Mario Land (World) (Rev 1)","DMG-E4",pixels);
+  }
+  if(rom.length==YELLOW_BYTES&&YELLOW_SHA.equals(sha)){
+   // Four unique live OAM tile matches, standing follower after rival battle in Oak's lab.
+   // Original DMG object palette D0 (index 0 transparent); no colorized fan rendering.
+   tile(rom,0xfe7ef,pixels,16,0,0);tile(rom,0xfe7ff,pixels,16,8,0);
+   tile(rom,0xfe80f,pixels,16,0,8);tile(rom,0xfe81f,pixels,16,8,8);
+   return new Sprite(16,16,"Pikachu · Pokémon Yellow","DMG-D0",pixels);
+  }
+  return null;
  }
  static void tile(byte[] source,int offset,byte[] out,int stride,int x,int y){
   if(source==null||out==null||offset<0||offset>source.length-16||stride<8||x<0||x>stride-8||y<0||((long)y+8)*stride>out.length)
    throw new IllegalArgumentException("Invalid tile bounds");
+  // Game Boy 2bpp: alternating low/high plane bytes per row, MSB first.
   for(int dy=0;dy<8;dy++){
    int lo=source[offset+2*dy]&255,hi=source[offset+2*dy+1]&255;
    for(int dx=0;dx<8;dx++){

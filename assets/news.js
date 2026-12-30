@@ -105,6 +105,7 @@ function collectionShelf(){
  add('p','Pressed flowers: '+save.collected.length+' · venues: '+save.visits.length+'/'+places.filter(Boolean).length)
  add('p','Midnight delivery badge: '+(save.quests===5?'Earned':'Not earned yet'))
  add('p','Signal Rush record: '+save.bests+' rounds')
+ if(typeof appendPassportKeepsake==='function')appendPassportKeepsake()
  const featured=stationFeaturedCabinets(),selected=featured.find(([id])=>id===save.displayCabinet)
  add('h3','Cabinet label on display')
  add('p',selected?selected[1]:'No linked cabinet selected.')

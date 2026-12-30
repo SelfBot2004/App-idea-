@@ -1,0 +1,142 @@
+/* Shared visual language for the indoor arcade (no new art or dependencies). */
+:root{
+ --v06-panel:#1b2039; --v06-panel-deep:#10172b; --v06-outline:#687493;
+ --v06-copy:#dfe6f3; --v06-soft:#aebbd3; --v06-mint:#91ffdb;
+}
+section .v06-meeting-intro{color:var(--v06-copy);font-size:.92rem;line-height:1.48;margin:7px 0 12px}
+section .v06-meeting-summary{
+ margin:8px 0 12px;padding:8px 10px;border-left:3px solid var(--v06-mint);
+ background:#101a2e;border-radius:4px 8px 8px 4px;color:var(--v06-mint);font-weight:700;
+}
+section .v06-meeting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:9px;margin:12px 0 16px}
+section button.v06-meeting-card{
+ width:100%;min-width:0;min-height:74px;margin:0;padding:12px;text-align:left;
+ background:linear-gradient(142deg,#273250,#18223b);border:1px solid #67779b;
+ border-left:3px solid var(--v06-mint);border-radius:12px;
+ color:#fff6df;box-shadow:0 3px 12px #090b2040;
+}
+section .v06-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+section .v06-card-title{font-size:1rem;line-height:1.28;font-weight:800;min-width:0}
+section .v06-card-duration{
+ flex-shrink:0;display:inline-block;font-size:.78rem;line-height:1.2;font-weight:800;letter-spacing:.04em;
+ color:#081d2a;background:#b6f5df;padding:4px 6px;border-radius:6px;font-variant-numeric:tabular-nums
+}
+section .v06-card-meta{
+ display:block;font-size:.82rem;color:#d3dced;line-height:1.35;font-weight:550;
+ margin-top:6px;letter-spacing:0;overflow-wrap:anywhere
+}
+section button.v06-meeting-card:active,
+section button.v06-meeting-card:focus-visible{background:#d4ffef;color:#13253b}
+section button.v06-meeting-card:active .v06-card-meta,
+section button.v06-meeting-card:focus-visible .v06-card-meta{color:#244258}
+section button.v06-meeting-card:active .v06-card-duration,
+section button.v06-meeting-card:focus-visible .v06-card-duration{background:#13253b;color:#e2fff3}
+section .v06-detail-summary,section .v06-cabinet-information{
+ background:var(--v06-panel-deep);border:1px solid #566488;border-radius:12px;padding:12px;margin:10px 0 14px
+}
+section .v06-detail-summary>small{display:block;letter-spacing:.05em;font-size:.78rem}
+section .v06-detail-summary>p:last-child{margin-bottom:0;color:var(--v06-soft)}
+section .v06-guest-progress{
+ display:block;color:var(--v06-mint);font-size:.79rem;line-height:1.35;
+ letter-spacing:.08em;margin:5px 0 8px;font-weight:750
+}
+section .v06-guest-dialogue{
+ display:flex;gap:12px;align-items:center;background:linear-gradient(150deg,#25314a,#131c32);
+ border:1px solid #63739a;border-left:4px solid #ffce82;border-radius:12px;padding:13px;margin:8px 0 10px
+}
+section .v06-guest-text{flex:1;min-width:0}
+section .v06-guest-text #guest-speaker{
+ display:block;letter-spacing:.075em;color:#b7ffeb;font-size:.84rem;font-weight:800;margin:0 0 8px
+}
+section .v06-guest-text #guest-caption{
+ font-size:clamp(17px,2.5vw,22px)!important;line-height:1.48;margin:0;
+ color:#fff6df;font-weight:580;overflow-wrap:anywhere
+}
+section .v06-guest-dialogue #guest-portrait:empty{display:none}
+section .v06-guest-dialogue #guest-portrait{flex:0 1 auto;min-width:0;max-width:28%;align-self:center}
+section .v06-guest-dialogue #guest-portrait canvas{display:block;margin:0 auto 4px;max-width:100%;height:auto;object-fit:contain}
+section #guest-status.v06-guest-status{
+ display:block;color:#c5d2e6;letter-spacing:.035em;font-size:.77rem;font-weight:700;
+ line-height:1.35;margin:9px 0;padding:7px 9px;background:#10192e;border-radius:7px
+}
+section .v06-action-grid{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 13px}
+section .v06-action-grid button{
+ min-width:0;min-height:44px;margin:0;flex:1 1 max(120px,30%);white-space:normal;
+ overflow-wrap:anywhere;text-align:center;line-height:1.3
+}
+section .v06-guest-controls button.go{background:#91ffdb;color:#10172a;font-weight:800}
+section .v06-subheading{
+ font-size:.86rem;line-height:1.35;letter-spacing:.06em;text-transform:uppercase;
+ color:#afc0dc;font-weight:750;margin:15px 0 7px
+}
+section .v06-cabinet-launch{background:#101a2d;border:1px solid #527c82;border-radius:12px;margin:8px 0 13px;padding:11px}
+section .v06-cabinet-launch .v06-subheading{margin:0 0 8px;color:#b8f9e3}
+section .v06-cabinet-launch .v06-launch-actions{margin:0}
+section .v06-cabinet-information p{margin:3px 0 12px;color:#e3e8f4}
+section .v06-cabinet-information p:last-child{margin-bottom:0}
+section .v06-cabinet-label{display:block;color:#a9bad7;font-size:.76rem;letter-spacing:.08em;margin:0}
+section[data-cabinet-panel="profile"] h2{font-weight:850}
+section[data-cabinet-panel="profile"] [data-cabinet-status]:not([hidden]){border:1px solid #f2bf72;border-radius:9px;background:#302a31;color:#ffe1af;padding:9px}
+section[data-cabinet-panel="profile"] details{background:#10192e;border:1px solid #62728e;border-radius:10px;margin:10px 0;padding:4px 8px}
+section .v06-action-grid button.v06-danger{border-color:#b77384;color:#ffd6df}
+section .v06-action-grid button.v06-danger:focus-visible,
+section .v06-action-grid button.v06-danger:active{color:#12182d;background:#ffb5c7}
+section button:focus-visible,section button.pad-focus{outline:3px solid #ffce82;outline-offset:2px}
+section .v06-guest-controls button:focus-visible{box-shadow:0 0 0 1px #111b32}
+section #speech{
+ border:1px solid #6c779b;border-left:4px solid #ffce82;border-radius:12px;
+ padding:11px 13px;background:linear-gradient(140deg,#26324b,#141d32);line-height:1.5;
+ box-shadow:0 4px 12px #080e2233;overflow-wrap:anywhere
+}
+section #programme-status,section #programme-progress{display:block;letter-spacing:.06em;color:#c1d1e7;line-height:1.32}
+@media(max-height:440px){
+ section .v06-meeting-intro{font-size:.79rem;margin:5px 0 7px}
+ section .v06-meeting-summary{margin:5px 0 8px;padding:6px 8px}
+ section .v06-meeting-grid{gap:7px;margin:7px 0 12px}
+ section button.v06-meeting-card{min-height:64px;padding:9px}
+ section .v06-card-title{font-size:.9rem}
+ section .v06-card-meta{font-size:.75rem;margin-top:4px}
+ section .v06-guest-dialogue{padding:9px;margin:5px 0;gap:8px}
+ section .v06-guest-text #guest-caption{font-size:16px!important}
+ section .v06-guest-text #guest-speaker{margin-bottom:4px}
+ section #guest-status.v06-guest-status{margin:5px 0;padding:5px 8px}
+ section .v06-action-grid{margin:7px 0;gap:6px}
+ section .v06-detail-summary,section .v06-cabinet-information{padding:9px;margin:6px 0}
+}
+@media(max-width:460px) and (orientation:portrait){
+ section .v06-meeting-grid{grid-template-columns:minmax(0,1fr)}
+ section .v06-action-grid button{flex-basis:calc(50% - 4px)}
+ section .v06-action-grid button.go,section .v06-launch-actions button:first-child{flex-basis:100%}
+ section .v06-guest-dialogue{gap:7px;padding:10px}
+ section .v06-card-title{font-size:.97rem}
+}
+/* Compact entry panel: full content policy is one reachable disclosure. */
+section .v06-guest-about{
+ background:#10192e;border:1px solid #566888;border-radius:9px;margin:9px 0;
+ padding:0 9px;color:#c8d6e8
+}
+section .v06-guest-about summary{
+ min-height:44px;display:list-item;align-content:center;padding:8px 4px;
+ font-size:.85rem;font-weight:650;line-height:1.25;letter-spacing:0
+}
+section .v06-guest-about summary:focus-visible{outline:3px solid #ffce82;outline-offset:1px;border-radius:5px}
+section .v06-guest-about .v06-meeting-intro{margin:0 3px 12px}
+section .v06-cabinet-launch button.v06-secondary-launch{background:#25304a;color:#e5f3fb;border-color:#8196ae}
+section .v06-cabinet-launch button.v06-secondary-launch:focus-visible,
+section .v06-cabinet-launch button.v06-secondary-launch:active{background:#d5ffec;color:#13253b}
+section .v06-cabinet-quick .v06-subheading{margin:8px 0 5px}
+section .v06-cabinet-quick .v06-action-grid{margin:5px 0 8px}
+section .v06-cabinet-information{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:7px 12px}
+section .v06-cabinet-information > p{grid-column:1/-1;margin:0}
+section .v06-cabinet-information .v06-cabinet-field{min-width:0;border-top:1px solid #43536f;padding-top:5px}
+section .v06-cabinet-field p{margin:3px 0}
+@media(max-height:440px){
+ section .v06-guest-about{margin:5px 0;padding:0 5px}
+ section .v06-guest-about summary{font-size:.77rem;padding:5px}
+}
+section .v06-meeting-summary-row{display:flex;align-items:center;gap:8px;margin:8px 0 10px;flex-wrap:wrap}
+section .v06-meeting-summary-row .v06-meeting-summary{flex:1 1 190px;min-width:0;margin:0}
+section .v06-meeting-summary-row button{flex:0 1 auto;margin:0}
+@media(max-height:440px){
+ section .v06-meeting-summary-row{margin:5px 0;gap:6px}
+}
