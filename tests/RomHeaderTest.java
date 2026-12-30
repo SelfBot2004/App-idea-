@@ -25,6 +25,7 @@ public final class RomHeaderTest {
   b[0x14d]^=1;ok(read(b).family.equals("Auto / unknown"));b=gb(true);ok(read(b).family.equals("Game Boy Color"));ok(read(Arrays.copyOf(b,1000)).family.equals("Auto / unknown"));
   b=md();m=read(b);ok(m.family.equals("Mega Drive / Genesis"));ok(m.title.equals("SYNTH MD INTERNATIONAL"));ok(m.region.equals("JUE"));ok(!m.canPreview);be32(b,0x1a4,0xfffffff);ok(read(b).family.equals("Auto / unknown"));
   for(boolean hi:new boolean[]{false,true})for(boolean copier:new boolean[]{false,true}){b=snes(hi,copier);m=read(b);ok(m.family.equals("SNES"));ok(m.format.contains(hi?"HiROM":"LoROM"));ok(m.format.contains("copier")==copier);ok(m.status.contains("Heuristic"));ok(!m.canPreview);}
+  b=snes(false,false);b[0x7fc0+0x15]=0x23;b[0x7fc0+0x16]=0x35;m=read(b);ok(m.family.equals("SNES"));ok(m.format.contains("map 23/type 35"));ok(!m.canPreview);b[0x7fc0+0x16]=0x34;ok(read(b).family.equals("Auto / unknown"));
   b=snes(false,false);snesHeader(b,0xffc0,true);m=read(b);ok(m.status.contains("Multiple"));ok(!m.canPreview);
   b=snes(false,false);b[0x7fc0+0x1e]^=1;ok(read(b).family.equals("Auto / unknown"));
   b=nes();m=read(b);ok(m.family.equals("NES"));ok(m.canPreview);b[5]=0;ok(!read(b).canPreview);b=nes();b[7]=8;ok(!read(b).canPreview);b=nes();ok(!read(Arrays.copyOf(b,1000)).canPreview);

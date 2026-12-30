@@ -13,9 +13,9 @@ def check(value,label):
  assert value,label
 
 def state(page):
- return page.evaluate("({area,player:{...player},points:points.map(p=>({name:p.name,x:p.x,z:p.z,romId:p.romId??null})),where:document.querySelector('#where').textContent,roms:[...roms],pageIndex,powerPage,visits:[...save.visits],coins:save.coins,quests:save.quests,dialog:document.querySelector('dialog').open,clear:clear(player.x,player.z)})")
+ return page.evaluate("({area,player:{...player},points:points.map(p=>({name:p.name,x:p.x,z:p.z,romId:p.romId??null})),where:document.querySelector('#where').textContent,roms:[...getPowerRoms()],pageIndex,powerPage,visits:[...save.visits],coins:save.coins,quests:save.quests,dialog:document.querySelector('dialog').open,clear:clear(player.x,player.z)})")
 
-def touch(page,name,timeout=15000):
+def touch(page,name,timeout=45000):
  check(page.evaluate("(name)=>points.filter(p=>p.name===name).length===1",name),"unique physical point "+name)
  check(page.evaluate("(name)=>{let p=points.find(p=>p.name===name);return clear(p.x,p.z)&&route(player,p).length>0}",name),"clear route "+name)
  # Same path function used by game tap action; actual animation runs in WebGL.
@@ -40,7 +40,7 @@ def button(page,name):
 
 def fresh(browser,profiles=0,legacy=None):
  page=browser.new_page(viewport={'width':920,'height':414},has_touch=True)
- page.set_default_timeout(15000)
+ page.set_default_timeout(45000)
  errors=[];network=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('request',lambda r:network.append(r.url) if r.url.startswith(('http://','https://','ws://','wss://')) else None)
@@ -49,7 +49,9 @@ def fresh(browser,profiles=0,legacy=None):
   window.mockProfiles=make(n); if(n>1)mockProfiles[1].title=mockProfiles[0].title;
   window.mockActions=[];window.setMockProfiles=n=>{window.mockProfiles=make(n);if(n>1)mockProfiles[1].title=mockProfiles[0].title};
   window.Station={profiles:()=>JSON.stringify(mockProfiles),titles:()=>JSON.stringify({}),pick:()=>mockActions.push(['pick']),pickFolder:()=>mockActions.push(['folder']),play:id=>mockActions.push(['play',id]),playProfile:id=>mockActions.push(['preferred',id]),relink:id=>mockActions.push(['relink',id]),forget:id=>mockActions.push(['forget',id]),handlers:()=>JSON.stringify([]),apps:()=>JSON.stringify({}),launch:id=>mockActions.push(['launch',id]),systems:()=>JSON.stringify(['Auto / unknown','NES']),updateProfile:()=>true};
-  if(legacy && !sessionStorage.getItem('v04_fixture_seeded')){localStorage.night2=JSON.stringify(legacy);sessionStorage.setItem('v04_fixture_seeded','1')}
+  // Chromium file:// sessionStorage can reset on reload. Seed a fresh page's
+  // legacy fixture strictly once using the same localStorage origin as the app save.
+  if(legacy && !localStorage.getItem('v04_fixture_seeded')){localStorage.night2=JSON.stringify(legacy);localStorage.setItem('v04_fixture_seeded','1')}
  }"""
  page.add_init_script("("+bootstrap+")("+json.dumps({'n':profiles,'legacy':legacy})+")")
  page.goto(URL)
@@ -75,7 +77,7 @@ def visible_labels(page):
  return page.evaluate("points.filter(p=>p.romId).map(p=>p.romId)")
 
 def expected_bank(page):
- return page.evaluate("roms.slice(powerPage*8,powerPage*8+8).map(r=>r[0])")
+ return page.evaluate("getPowerRoms().slice(powerPage*8,powerPage*8+8).map(r=>r[0])")
 
 def verify_bank(page,n):
  actual=visible_labels(page);expected=expected_bank(page)
@@ -148,9 +150,11 @@ def run():
   end(page,errors,network)
 
   page,errors,network=fresh(browser,8)
-  verify_bank(page,8)
+  verify_bank(page,7)
   check(page.evaluate("powerPage===0"),"one bank")
-  tap_visible_socket(page,'rom0');choose_current_cabinet(page,0);choose_current_cabinet(page,1);choose_current_cabinet(page,2);choose_current_cabinet(page,7)
+  tap_visible_socket(page,'rom0');choose_current_cabinet(page,0);choose_current_cabinet(page,1);choose_current_cabinet(page,6)
+  # The revoked fixture remains discoverable in the full vault, not a power socket.
+  page.evaluate("library('all')");button(page,'Cart 02');check(page.get_by_role('button',name='Open with…',exact=True).is_disabled(),"revoked access must not open");button(page,'Relink document to restore access');check(page.evaluate("mockActions.at(-1)")==['relink','rom2'],"exact delegated relink ID");close(page)
   end(page,errors,network)
 
   page,errors,network=fresh(browser,19)
@@ -158,8 +162,8 @@ def run():
   choose_current_cabinet(page,0)
   touch(page,POINTS['bank']);check(state(page)['powerPage']==1,"second bank");verify_bank(page,8)
   choose_current_cabinet(page,8);choose_current_cabinet(page,15)
-  touch(page,POINTS['bank']);check(state(page)['powerPage']==2,"last bank");verify_bank(page,3)
-  choose_current_cabinet(page,18)
+  touch(page,POINTS['bank']);check(state(page)['powerPage']==2,"last bank");verify_bank(page,2)
+  choose_current_cabinet(page,17)
   touch(page,POINTS['bank']);check(state(page)['powerPage']==0,"wrap to first");verify_bank(page,8)
   # Actual library Locate chooses exact socket in primary junction.
   page.get_by_role('button',name='Games',exact=True).tap()
@@ -171,7 +175,7 @@ def run():
   check(page.evaluate("cabinetId")=='rom18',"Locate exact last ROM ID")
   close(page)
   page.evaluate('setMockProfiles(8);refresh()')
-  check(state(page)['powerPage']==0,"clamp after linked folder change");verify_bank(page,8)
+  check(state(page)['powerPage']==0,"clamp after linked folder change");verify_bank(page,7)
   end(page,errors,network)
 
   legacy={'visits':[0,1,2,3,4,5,6],'coins':37,'bests':3,'coat':1,'stamps':['old-fixture','room1'],'talks':{'old':4},'quests':2,'seen':['chairs'],'pins':['credit'],'collected':['petal_fixture'],'zoom':0}

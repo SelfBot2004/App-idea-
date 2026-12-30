@@ -9,7 +9,7 @@ const places=[
  {name:'Flat 07',col:sky,action:'Open journal',use:()=>journal()}
 ].map((p,i)=>({...p,x:(i-3)*8}))
 // 7 remains the legacy Night Express. 8 is the new primary indoor power strip.
-places[8]={name:'Power Junction',col:ice,action:'Linked arcade machine sockets',use:library,x:26.3}
+places[8]={name:'Power Junction',col:ice,action:'Featured arcade machine sockets',use:()=>library('featured'),x:26.3}
 places[9]={name:'Off-Duty Lounge',col:rose,action:'Night shift activities',x:-6.4,use:()=>powerRoomAction(9)}
 places[10]={name:'Newsreel Cinema',col:violet,action:'Original station newsreels',x:0,use:()=>powerRoomAction(10)}
 places[11]={name:'Maintenance Workshop',col:orange,action:'Signal and cable repair',x:6.4,use:()=>powerRoomAction(11)}
@@ -195,7 +195,7 @@ function leaveArea(){
 }
 function refreshPowerVisuals(){
  if(area!==8||!fixedScene)return
- const max=Math.max(0,Math.ceil(roms.length/8)-1)
+ const max=Math.max(0,Math.ceil(getPowerRoms().length/8)-1)
  powerPage=Math.max(0,Math.min(powerPage,max))
  // Library refresh may happen with an open panel or active route. Rebuild all
  // socket points for the actual current bank without moving the player.
@@ -203,13 +203,14 @@ function refreshPowerVisuals(){
  layout();bake();choose()
 }
 function powerBankNext(){
- const pages=Math.max(1,Math.ceil(roms.length/8))
- if(pages<=1){library();return}
+ const pages=Math.max(1,Math.ceil(getPowerRoms().length/8))
+ if(pages<=1){library('featured');return}
  powerPage=(powerPage+1)%pages;halt();layout();bake();choose();note('Socket bank '+(powerPage+1)+' / '+pages)
 }
 function locatePowerCabinet(id){
- const i=roms.findIndex(q=>q[0]===id)
- if(i<0){note('Cabinet missing. Refresh your game library.');return}
+ refresh()
+ const i=getPowerRoms().findIndex(q=>q[0]===id)
+ if(i<0)return offerPowerCabinet(id)
  powerPage=Math.floor(i/8);travel(8)
  const p=points.find(q=>q.romId===id)
  if(p)walkTo(p);else note('Socket unavailable. Open the game library.')
@@ -217,7 +218,9 @@ function locatePowerCabinet(id){
 // A short, skippable, in-world cable trip ends at the cabinet's real launch
 // panel. The player must still explicitly choose an Android emulator handoff.
 function enterPowerSocket(id,name){
- if(!roms.some(q=>q[0]===id)){note('This socket is no longer linked.');return library()}
+ refresh()
+ if(!getPowerRoms().some(q=>q[0]===id)){note('This socket is no longer featured or accessible.');return library('featured')}
+ const linked=profileFor(id),identity=powerIdentity(linked)
  panel('Through the cord')
  const current=token
  add('p','Routing through the indoor power strip to '+name+'.')
@@ -227,7 +230,7 @@ function enterPowerSocket(id,name){
  let completed=false
  function finish(){
   if(completed||token!==current||!dlg.open||document.hidden)return
-  completed=true;clearTimeout(active);game(id,name)
+  completed=true;clearTimeout(active);refresh();if(!powerActive(id)||!profileFor(id)||powerIdentity(profileFor(id))!==identity){cabinetStatus='The cabinet link changed during travel. Select the current game again.';return library('featured')}game(id,name)
  }
  btn('Skip to cabinet',finish).className='go'
  btn('Return to junction',back)

@@ -19,6 +19,7 @@ import java.util.*;
 public class Hub extends Activity {
  private static final int LINK=1,MEDIA=2,RELINK=3,TREE=4;
  private static final String MIGRATED="_migrated";
+ private static final String FORGOTTEN_GRANT_PREFIX="_forgotten_grant_";
  private static final String GENERIC="application/octet-stream";
  private static final String[] SYSTEMS={"Auto / unknown","NES","SNES","Nintendo 64","Game Boy","Game Boy Color","Game Boy Advance","Nintendo DS","Nintendo 3DS","GameCube / Wii","Switch","Master System","Mega Drive / Genesis","Game Gear","Saturn","Dreamcast","PlayStation","PlayStation 2","PSP","Arcade","PC / other"};
  WebView web;
@@ -146,9 +147,29 @@ public class Hub extends Activity {
   }
  }
  private static String validSystem(String value){for(String s:SYSTEMS)if(s.equals(value))return s;return SYSTEMS[0];}
+ // Locally persisted document-generation counter. It identifies a grant selection,
+ // NOT file contents, and changes only when a link/restore is explicitly committed.
+ static final class GrantRevision {
+  static String normalize(String revision){return revision!=null&&revision.matches("[1-9][0-9]*")?revision:"1";}
+  static String next(String revision){return new java.math.BigInteger(normalize(revision)).add(java.math.BigInteger.ONE).toString();}
+  // A deliberately unlinked stable ID may recur if the same document is linked
+  // again. Never reset its generation in that case.
+  static String initial(String lastForgotten){return lastForgotten==null?"1":next(lastForgotten);}
+  static boolean same(String firstUri,String firstRevision,String secondUri,String secondRevision){
+   return firstUri!=null&&firstUri.equals(secondUri)&&normalize(firstRevision).equals(normalize(secondRevision));
+  }
+  static long size(long value){return value>=0&&value<=9007199254740991L?value:-1L;}
+ }
+ private static String forgottenGrantKey(String id){return FORGOTTEN_GRANT_PREFIX+id;}
+ static String grantRevision(JSONObject p){return GrantRevision.normalize(p.optString("grantRevision","1"));}
+ static boolean sameDocumentGrant(String uri,String revision,JSONObject p){return p!=null&&GrantRevision.same(uri,revision,p.optString("uri"),grantRevision(p));}
+ private static void bindDocumentMetadata(JSONObject p,boolean replacing,long size){
+  put(p,"grantRevision",replacing?GrantRevision.next(grantRevision(p)):grantRevision(p));
+  put(p,"size",GrantRevision.size(size));p.remove("header");
+ }
  private JSONObject fresh(Uri u,String name,String mime,String id){
   JSONObject p=new JSONObject();put(p,"id",id);put(p,"uri",u.toString());put(p,"file",trimmed(name,"Game document",240));
-  put(p,"title",trimmed(name,"Game document",120));put(p,"mime",safeMime(mime));put(p,"system",systemFor(name));put(p,"emulator","");put(p,"handoff","linked");
+  put(p,"title",trimmed(name,"Game document",120));put(p,"mime",safeMime(mime));put(p,"system",systemFor(name));put(p,"emulator","");put(p,"handoff","linked");put(p,"grantRevision",GrantRevision.initial(games.getString(forgottenGrantKey(id),null)));
   return p;
  }
  private static String safeMime(String value){return value!=null && value.matches("[A-Za-z0-9][A-Za-z0-9.+_-]*/[A-Za-z0-9][A-Za-z0-9.+_-]*")?value:GENERIC;}
@@ -171,7 +192,7 @@ public class Hub extends Activity {
  }
  private synchronized boolean persist(JSONObject p){
   String id=p.optString("id");JSONObject prior=profile(id);
-  boolean ok=games.edit().putString(id,p.toString()).commit();
+  boolean ok=games.edit().putString(id,p.toString()).remove(forgottenGrantKey(id)).commit();
   if(ok){if(prior!=null){String k=docKey(Uri.parse(prior.optString("uri")));if(id.equals(uriIndex.get(k)))uriIndex.remove(k);}uriIndex.put(docKey(Uri.parse(p.optString("uri"))),id);}
   return ok;
  }
@@ -227,14 +248,14 @@ public class Hub extends Activity {
  private static boolean romFilename(String name){
   if(name==null)return false;return name.toLowerCase(Locale.ROOT).matches(".*[.](nes|fds|sfc|smc|z64|n64|v64|gb|gbc|gba|nds|3ds|cia|gcm|rvz|wbfs|sms|md|gen|gg|32x|pce|sg|chd|cue|iso|cso|pbp|zip|7z|nsp|xci|wad|bin|rom)$");
  }
- private synchronized boolean linkTreeDocument(Uri tree,Uri u,String name,String type){
+ private synchronized boolean linkTreeDocument(Uri tree,Uri u,String name,String type,long size){
   String match=matchingUri(u);
   JSONObject before=match==null?null:profile(match);
   if(before!=null&&profileRead(before))return false;
   String id=match==null?stableId(docKey(u)):match;
   JSONObject p=before==null?fresh(u,name,type,id):before;
   Uri oldUri=Uri.parse(p.optString("uri")),oldTree=Uri.parse(p.optString("tree"));
-  put(p,"uri",u.toString());put(p,"tree",tree.toString());put(p,"file",name);put(p,"mime",safeMime(type));put(p,"handoff","linked");put(p,"handoffMessage","");p.remove("header");
+  put(p,"uri",u.toString());put(p,"tree",tree.toString());put(p,"file",name);put(p,"mime",safeMime(type));put(p,"handoff","linked");put(p,"handoffMessage","");bindDocumentMetadata(p,before!=null,size);
   if(!p.optString("emulator").isEmpty()&&!canHandle(p,p.optString("emulator")))put(p,"emulator","");
   if(!persist(p))return false;
   if(!oldUri.equals(u))release(oldUri);
@@ -253,7 +274,7 @@ public class Hub extends Activity {
    int linked=0,seen=0,folders=0,errors=0;boolean limited=false;
    try{
    ArrayDeque<String> queue=new ArrayDeque<>();HashSet<String> visited=new HashSet<>();queue.add(DocumentsContract.getTreeDocumentId(tree));
-   String[] cols={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_FLAGS};
+   String[] cols={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_FLAGS,DocumentsContract.Document.COLUMN_SIZE};
    while(!queue.isEmpty()&&folders<512&&seen<10000&&linked<1024){
     String dir=queue.removeFirst();if(!visited.add(dir))continue;folders++;
     Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,dir);
@@ -265,7 +286,8 @@ public class Hub extends Activity {
       if(DocumentsContract.Document.MIME_TYPE_DIR.equals(type)){if(queue.size()<512)queue.add(id);else limited=true;continue;}
       if((flags&DocumentsContract.Document.FLAG_VIRTUAL_DOCUMENT)!=0||!romFilename(name))continue;
       Uri u=DocumentsContract.buildDocumentUriUsingTree(tree,id);
-      if(linkTreeDocument(tree,u,trimmed(name,"Game document",240),type))linked++;
+      int sizeColumn=c.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);long size=sizeColumn>=0&&!c.isNull(sizeColumn)?c.getLong(sizeColumn):-1;
+      if(linkTreeDocument(tree,u,trimmed(name,"Game document",240),type,size))linked++;
      }
     }catch(RuntimeException e){errors++;}
    }
@@ -303,10 +325,10 @@ public class Hub extends Activity {
   if(!hasRead(u)){if(!prior)release(u);return "persistent access not available";}
   String name=displayName(u), mime=mime(u,GENERIC);
   String id=replace!=null?replace:match!=null?match:stableId(u.toString());
-  JSONObject p=before!=null?before:profile(id);
+  JSONObject p=before!=null?before:profile(id);boolean replacing=p!=null;
   if(p==null)p=fresh(u,name,mime,id);
   Uri prev=Uri.parse(p.optString("uri")),prevTree=Uri.parse(p.optString("tree"));
-  put(p,"uri",u.toString());put(p,"tree","");put(p,"file",name);put(p,"mime",mime);put(p,"handoff","linked");put(p,"handoffMessage","");p.remove("header");
+  put(p,"uri",u.toString());put(p,"tree","");put(p,"file",name);put(p,"mime",mime);put(p,"handoff","linked");put(p,"handoffMessage","");bindDocumentMetadata(p,replacing,documentSize(u));
   // A relink retains user title/system but clears explicit handler if it no longer accepts the new file.
   if(replace!=null&&!p.optString("emulator").isEmpty()&&!canHandle(p,p.optString("emulator")))put(p,"emulator","");
   if(!persist(p)){if(!prior)release(u);return "could not save cabinet profile";}
@@ -339,11 +361,28 @@ public class Hub extends Activity {
  }
  @JavascriptInterface public synchronized String profiles(){
   JSONArray list=new JSONArray();Set<Uri> grants=readGrants();
+  // One-time metadata migration for old profiles; update in one commit rather
+  // than synchronously persisting each of hundreds of entries. Never open ROMs.
+  SharedPreferences.Editor migration=null;
   for(String k:games.getAll().keySet()){
    JSONObject p=profile(k);if(p==null)continue;JSONObject safe=new JSONObject();
+   boolean readable=profileRead(p,grants),changed=false;String revision=grantRevision(p);
+   if(!revision.equals(p.optString("grantRevision"))){
+    put(p,"grantRevision",revision);changed=true;
+    // Older profiles cleared the cached header on every successful relink.
+    // Preserve prior inspection as evidence for this initial revision only.
+    JSONObject oldHeader=p.optJSONObject("header");if(oldHeader!=null&&!oldHeader.has("grantRevision"))put(oldHeader,"grantRevision",revision);
+   }
+   if(!p.has("size")&&readable){put(p,"size",GrantRevision.size(documentSize(Uri.parse(p.optString("uri")))));changed=true;}
+   if(changed){if(migration==null)migration=games.edit();migration.putString(k,p.toString());}
    for(String field:new String[]{"id","file","title","mime","system","emulator","handoff","handoffMessage"})put(safe,field,p.optString(field));
-   put(safe,"readable",profileRead(p,grants));put(safe,"source",p.optString("tree").isEmpty()?"document":"folder");if(p.optJSONObject("header")!=null)put(safe,"header",p.optJSONObject("header"));if(p.optJSONArray("history")!=null)put(safe,"history",p.optJSONArray("history"));list.put(safe);
+   long size=GrantRevision.size(p.optLong("size",-1));
+   put(safe,"size",size<0?JSONObject.NULL:Long.valueOf(size));put(safe,"grantRevision",revision);
+   put(safe,"readable",readable);put(safe,"source",p.optString("tree").isEmpty()?"document":"folder");
+   JSONObject header=p.optJSONObject("header");if(header!=null&&revision.equals(header.optString("grantRevision")))put(safe,"header",header);
+   if(p.optJSONArray("history")!=null)put(safe,"history",p.optJSONArray("history"));list.put(safe);
   }
+  if(migration!=null)migration.commit();
   return list.toString();
  }
  @JavascriptInterface public String systems(){return new JSONArray(Arrays.asList(SYSTEMS)).toString();}
@@ -356,7 +395,8 @@ public class Hub extends Activity {
  }
  @JavascriptInterface public synchronized void forget(String id){
   JSONObject p=profile(id);if(p==null)return;
-  if(games.edit().remove(id).commit()){String key=docKey(Uri.parse(p.optString("uri")));if(id.equals(uriIndex.get(key)))uriIndex.remove(key);release(Uri.parse(p.optString("uri")));release(Uri.parse(p.optString("tree")));}
+  // Atomic generation tombstone + removal; no URI, title or media retained here.
+  if(games.edit().putString(forgottenGrantKey(id),grantRevision(p)).remove(id).commit()){String key=docKey(Uri.parse(p.optString("uri")));if(id.equals(uriIndex.get(key)))uriIndex.remove(key);release(Uri.parse(p.optString("uri")));release(Uri.parse(p.optString("tree")));}
   else report("Could not remove the cabinet link. Try again.","error");
  }
  private Intent romIntent(JSONObject p){
@@ -383,8 +423,10 @@ public class Hub extends Activity {
   }
   return list.toString();
  }
- @JavascriptInterface public void play(String id){openRom(id,false);}
- @JavascriptInterface public void playProfile(String id){openRom(id,true);}
+ @JavascriptInterface public void play(String id){JSONObject p=profile(id);openRom(id,false,p==null?"":grantRevision(p));}
+ @JavascriptInterface public void playProfile(String id){JSONObject p=profile(id);openRom(id,true,p==null?"":grantRevision(p));}
+ @JavascriptInterface public void playChecked(String id,String revision){openRom(id,false,revision);}
+ @JavascriptInterface public void playProfileChecked(String id,String revision){openRom(id,true,revision);}
  private synchronized void handoff(String id,String state,String msg){
   JSONObject p=profile(id);if(p==null)return;put(p,"handoff",state);put(p,"handoffMessage",msg);
   JSONArray old=p.optJSONArray("history"),history=new JSONArray();JSONObject event=new JSONObject();
@@ -393,8 +435,9 @@ public class Hub extends Activity {
   put(p,"history",history);persist(p);
  }
  private void launchError(String id,String msg){handoff(id,"failed",msg);report(msg,"error");}
- private void openRom(String id,boolean preferred){runOnUiThread(()->{
+ private void openRom(String id,boolean preferred,String revision){runOnUiThread(()->{synchronized(this){
   JSONObject p=profile(id);if(p==null){report("Cabinet not found.","error");return;}
+  if(revision==null||!revision.equals(grantRevision(p))){report("Document link changed. Reopen the cabinet before launching.","error");return;}
   Uri u=Uri.parse(p.optString("uri"));
   if(!profileRead(p)){launchError(id,"Document permission is unavailable. Relink the file to this cabinet.");return;}
   try{
@@ -409,7 +452,7 @@ public class Hub extends Activity {
     startActivity(chooser);handoff(id,"chooser","Android chooser requested; selection and game start are not confirmed.");
    }
   }catch(ActivityNotFoundException|SecurityException|IllegalArgumentException e){launchError(id,"Android could not send this document. Check access or select another app.");}
- });}
+ }});}
  // Explicit, local, bounded visual preview of classic iNES CHR-ROM only.
  // No emulator execution, audio extraction, downloading, or arbitrary ROM parsing.
  static final class NesVisual {
@@ -438,13 +481,27 @@ public class Hub extends Activity {
  // authentication. No Nintendo logo copies or commercial ROM data bundled.
  static final class RomHeader {
   static final int LIMIT=0x10200; // conventional LoROM/HiROM with optional 512-byte copier prefix
-  static byte[] prefix(InputStream in)throws IOException{
-   ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];
-   while(out.size()<LIMIT){int n=in.read(b,0,Math.min(b.length,LIMIT-out.size()));if(n<0)break;if(n==0){int v=in.read();if(v<0)break;out.write(v);}else out.write(b,0,n);}
+  static byte[] prefix(InputStream in)throws IOException{return prefix(in,LIMIT);}
+  static byte[] prefix(InputStream in,int limit)throws IOException{
+   if(limit<0||limit>LIMIT)throw new IllegalArgumentException("Invalid prefix limit");
+   ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[Math.min(4096,Math.max(1,limit))];
+   while(out.size()<limit){int n=in.read(b,0,Math.min(b.length,limit-out.size()));if(n<0)break;if(n==0){int v=in.read();if(v<0)break;out.write(v);}else out.write(b,0,n);}
    return out.toByteArray();
   }
+  static String extension(String name){if(name==null)return "";String n=name.toLowerCase(Locale.ROOT);int i=n.lastIndexOf('.');return i<0?"":n.substring(i+1);}
+  static Match filenameOnly(String name){
+   String ext=extension(name);
+   if(!Arrays.asList("iso","cso","pbp","zip","7z","chd","cue").contains(ext))return null;
+   Match m=new Match(ext.toUpperCase(Locale.ROOT)+" file extension (not inspected)","Auto / unknown","Unverified extension only");
+   m.detail="No document body was opened; file extension is not proof of a platform or game.";
+   m.reason=ext.equals("zip")||ext.equals("7z")?"Archive not opened or unpacked. Link an individual authorized game document for inspection.":"Disc/container extension alone cannot verify PSP or another system. Delegate to a compatible installed app.";
+   return m;
+  }
+  static int prefixLimit(String name){if(filenameOnly(name)!=null)return 0;return extension(name).equals("nds")?0x200:LIMIT;}
+
   static int u(byte[] b,int i){return b[i]&255;}
   static int le16(byte[] b,int i){return u(b,i)+(u(b,i+1)<<8);}
+  static long le32(byte[] b,int i){return ((long)u(b,i+3)<<24)|((long)u(b,i+2)<<16)|((long)u(b,i+1)<<8)|u(b,i);}
   static long be32(byte[] b,int i){return ((long)u(b,i)<<24)|((long)u(b,i+1)<<16)|((long)u(b,i+2)<<8)|u(b,i+3);}
   static String ascii(byte[] b,int off,int len){
    StringBuilder s=new StringBuilder();boolean meaningful=false;
@@ -504,14 +561,76 @@ public class Hub extends Activity {
    if(offset+64>b.length)return null;
    String title=ascii(b,offset,21);if(title.isEmpty())return null;
    int map=u(b,offset+0x15),rom=u(b,offset+0x17),region=u(b,offset+0x19),complement=le16(b,offset+0x1c),checksum=le16(b,offset+0x1e),reset=le16(b,offset+0x3c);
-   if(hi?(map!=0x21&&map!=0x31):(map!=0x20&&map!=0x30))return null;
+   // Additional low-header map 23/type 35 candidate observed in supplied Kirby.
+   // Preserve other map/type combinations as unknown rather than guessing.
+   boolean extended=!hi&&map==0x23&&u(b,offset+0x16)==0x35;
+   if(hi?(map!=0x21&&map!=0x31):(map!=0x20&&map!=0x30&&!extended))return null;
    if(rom<7||rom>14||region>0x14||reset<0x8000||(complement^checksum)!=0xffff||checksum==0||checksum==0xffff)return null;
    int copier=(offset==0x81c0||offset==0x101c0)?512:0;
    if(size>=0&&(size<offset+64||(size-copier)%1024!=0))return null;
-   Match m=new Match("SNES "+(hi?"HiROM":"LoROM")+(copier==512?" · possible copier prefix":""),"SNES","Heuristic header candidate (not conclusive)");
+   Match m=new Match("SNES "+(extended?"map 23/type 35":hi?"HiROM":"LoROM")+(copier==512?" · possible copier prefix":""),"SNES","Heuristic header candidate (not conclusive)");
    m.title=title;m.region=Integer.toString(region)+" · raw region field";
    m.detail="Printable title, conventional map byte "+Integer.toHexString(map)+"h, header checksum/complement pair and reset vector agree at file offset "+Integer.toHexString(offset)+"h. Full checksum not recomputed.";
    m.reason="SNES mapper and asset layouts vary. No generic sprite extraction.";return m;
+  }
+  // Conventional 8-bit Sega header positions only (no arbitrary signature scan).
+  static long segaSize(int n){
+   switch(n){case 0:return 256*1024L;case 1:return 512*1024L;case 2:return 1024*1024L;
+    case 0xa:return 8*1024L;case 0xb:return 16*1024L;case 0xc:return 32*1024L;case 0xd:return 48*1024L;
+    case 0xe:return 64*1024L;case 0xf:return 128*1024L;default:return -1;}
+  }
+  static Match sega8(byte[] b,int offset,long size){
+   if(offset+16>b.length||!"TMR SEGA".equals(ascii(b,offset,8)))return null;
+   int last=u(b,offset+15),region=last>>>4,code=last&15;
+   if(region<3||region>7)return null;
+   long expected=segaSize(code);
+   if(expected<0||expected<offset+16||(size>=0&&size<expected))return null;
+   // Header typically ends at 8/16/32 KiB. Preserve all plausible hits, even
+   // if another conventional location disagrees; no automatic winner.
+   if(offset!=Math.min(expected,32768L)-16)return null;
+   String family=region<=4?"Master System":"Game Gear";
+   String[] names={"Japan Master System","Export Master System","Japan Game Gear","Export Game Gear","International Game Gear"};
+   Match m=new Match(family+" TMR SEGA header",family,"Conventional header candidate (not full checksum)");
+   m.region=region+" · "+names[region-3];
+   m.product=String.format(Locale.ROOT,"%02X%02X%02X",u(b,offset+12),u(b,offset+13),u(b,offset+14));
+   m.detail="TMR SEGA marker at "+Integer.toHexString(offset)+"h, raw region/size code "+Integer.toHexString(last)+"h; nominal "+expected+" bytes (may understate physical ROM). Raw product/revision bytes shown; declared checksum "+Integer.toHexString(le16(b,offset+10))+"h not recomputed.";
+   m.reason="SMS/Game Gear header is a format candidate, not authentication or an emulator capability. No generic sprite extraction.";return m;
+  }
+  static int crc16(byte[] b,int offset,int count){
+   int crc=0xffff;
+   for(int i=offset;i<offset+count;i++){crc^=u(b,i);for(int bit=0;bit<8;bit++)crc=(crc&1)!=0?(crc>>>1)^0xa001:crc>>>1;}
+   return crc&0xffff;
+  }
+  static boolean dsRange(long offset,long amount,long header,long used){
+   return amount>0&&offset>=header&&(offset&3)==0&&offset<=used&&amount<=used-offset;
+  }
+  static boolean dsOptionalRange(long offset,long amount,long header,long used,int multiple){
+   return amount==0?(offset==0||offset>=header&&offset<=used):dsRange(offset,amount,header,used)&&amount%multiple==0;
+  }
+  static boolean dsCodeRange(long load,long entry,long amount,boolean arm9){
+   long mask=entry&~1L,end=arm9?0x03000000L:0x04000000L;
+   return load>=0x02000000L&&load<end&&(load&3)==0&&amount>0&&amount<=end-load&&mask>=load&&mask<load+amount;
+  }
+  static Match nds(byte[] b,long size){
+   if(b.length<0x160)return null;
+   String title=ascii(b,0,12),code=ascii(b,0x0c,4),maker=ascii(b,0x10,2);
+   int unit=u(b,0x12),cap=u(b,0x14);
+   if(title.isEmpty()||!textCode(code,4)||!textCode(maker,2)||(unit!=0&&unit!=2&&unit!=3)||cap>13)return null;
+   int logo=le16(b,0x15c),headerCRC=le16(b,0x15e);
+   if(crc16(b,0xc0,156)!=logo||crc16(b,0,0x15e)!=headerCRC)return null;
+   boolean varied=false;for(int i=0xc1;i<0x15c;i++)if(b[i]!=b[0xc0]){varied=true;break;}if(!varied)return null;
+   long used=le32(b,0x80),head=le32(b,0x84),capacity=131072L<<cap;
+   if(head<0x200||head>0x10000||(head&0x1ff)!=0||used<=head||used>capacity||(size>=0&&used>size))return null;
+   long a9=le32(b,0x20),n9=le32(b,0x2c),a7=le32(b,0x30),n7=le32(b,0x3c);
+   if(!dsRange(a9,n9,head,used)||!dsRange(a7,n7,head,used)||(a9<a7+n7&&a7<a9+n9))return null;
+   if(!dsCodeRange(le32(b,0x28),le32(b,0x24),n9,true)||!dsCodeRange(le32(b,0x38),le32(b,0x34),n7,false))return null;
+   if(!dsOptionalRange(le32(b,0x40),le32(b,0x44),head,used,1)||!dsOptionalRange(le32(b,0x48),le32(b,0x4c),head,used,8)
+     ||!dsOptionalRange(le32(b,0x50),le32(b,0x54),head,used,32)||!dsOptionalRange(le32(b,0x58),le32(b,0x5c),head,used,32))return null;
+   long banner=le32(b,0x68);if(banner!=0&&!dsRange(banner,0x840,head,used))return null;
+   Match m=new Match("Nintendo DS cartridge header","Nintendo DS","Header CRC and layout checks passed (not authentication)");
+   m.title=title;m.product=code;m.region=regionCode(code.charAt(3));
+   m.detail="Logo-region CRC and header CRC agree, "+(logo==0xcf56?"standard logo CRC value":"nonstandard logo CRC value")+"; conventional unit "+unit+", ARM9/ARM7 ROM/RAM/entry ranges, optional table/banner bounds and declared used size "+used+" bytes are plausible. Logo identity, extended DSi fields and complete ROM integrity not authenticated.";
+   m.reason="Header inspection only; no CPU execution, banner extraction or generic game graphics extraction.";return m;
   }
   static Match inspect(byte[] b,long size){
    List<Match> matches=new ArrayList<>();
@@ -525,7 +644,7 @@ public class Hub extends Activity {
     }else m.reason="Extended iNES/NES 2.0 variants are not decoded by the tile preview.";
     matches.add(m);
    }
-   for(Match m:new Match[]{gba(b),gb(b,size),genesis(b,size),snes(b,0x7fc0,false,size),snes(b,0xffc0,true,size),snes(b,0x81c0,false,size),snes(b,0x101c0,true,size)})if(m!=null)matches.add(m);
+   for(Match m:new Match[]{gba(b),gb(b,size),genesis(b,size),snes(b,0x7fc0,false,size),snes(b,0xffc0,true,size),snes(b,0x81c0,false,size),snes(b,0x101c0,true,size),sega8(b,0x1ff0,size),sega8(b,0x3ff0,size),sega8(b,0x7ff0,size),nds(b,size)})if(m!=null)matches.add(m);
    if(matches.size()==1)return matches.get(0);
    if(matches.size()>1){
     Match m=new Match("Ambiguous cartridge header","Auto / unknown","Multiple header candidates");
@@ -534,7 +653,7 @@ public class Hub extends Activity {
    Match m=new Match("Unknown / unsupported header","Auto / unknown","No supported header match");
    if(b.length>=4&&b[0]=='P'&&b[1]=='K'&&(b[2]==3||b[2]==5||b[2]==7)){m.format="ZIP archive (not opened)";m.reason="Select an individual game document for inspection.";}
    else if(b.length>=6&&u(b,0)==0x37&&u(b,1)==0x7a&&u(b,2)==0xbc&&u(b,3)==0xaf&&u(b,4)==0x27&&u(b,5)==0x1c){m.format="7z archive (not opened)";m.reason="Select an individual game document for inspection.";}
-   else m.reason="Filename extensions are not proof of format. This bounded reader supports conventional iNES, GB/GBC, GBA, Mega Drive/Genesis and common SNES header candidates only.";
+   else m.reason="Filename extensions are not proof of format. This bounded reader supports conventional iNES, GB/GBC, GBA, Mega Drive/Genesis , common SNES, Master System/Game Gear and Nintendo DS header candidates only.";
    return m;
   }
  }
@@ -546,24 +665,65 @@ public class Hub extends Activity {
  @JavascriptInterface public String inspectVisual(String id){
   JSONObject p=profile(id),result=new JSONObject();
   if(p==null||!profileRead(p)){put(result,"error","Document grant unavailable");return result.toString();}
-  Uri u=Uri.parse(p.optString("uri"));
-  try(InputStream in=getContentResolver().openInputStream(u)){
-   if(in==null)throw new IOException("Provider returned no stream");
-   long size=documentSize(u);byte[] prefix=RomHeader.prefix(in);if(size<prefix.length)size=-1;if(size<0&&prefix.length<RomHeader.LIMIT)size=prefix.length;
-   RomHeader.Match m=RomHeader.inspect(prefix,size);
-   put(result,"format",m.format);put(result,"family",m.family);put(result,"status",m.status);put(result,"title",m.title);put(result,"product",m.product);put(result,"region",m.region);put(result,"detail",m.detail);put(result,"canPreview",m.canPreview);put(result,"reason",m.reason);put(result,"prefixBytes",prefix.length);put(result,"size",size);put(result,"at",System.currentTimeMillis());
-   synchronized(this){JSONObject current=profile(id);if(current!=null&&current.optString("uri").equals(u.toString())){put(current,"header",result);persist(current);}}
+  Uri u=Uri.parse(p.optString("uri"));String revision=grantRevision(p);
+  try{
+   long size=GrantRevision.size(documentSize(u));String name=p.optString("file");int limit=RomHeader.prefixLimit(name),bytes=0;
+   RomHeader.Match m=RomHeader.filenameOnly(name);
+   // Archive/disc labels are explicitly extension-only: no provider stream,
+   // archive decompression, disc scan, or emulation performed.
+   if(m==null){
+    byte[] prefix;
+    try(InputStream in=getContentResolver().openInputStream(u)){
+     if(in==null)throw new IOException("Provider returned no stream");
+     prefix=RomHeader.prefix(in,limit);
+    }
+    bytes=prefix.length;if(size<bytes)size=-1;if(size<0&&bytes<limit)size=bytes;
+    m=RomHeader.inspect(prefix,size);
+   }
+   put(result,"format",m.format);put(result,"family",m.family);put(result,"status",m.status);put(result,"title",m.title);put(result,"product",m.product);put(result,"region",m.region);put(result,"detail",m.detail);put(result,"canPreview",m.canPreview);put(result,"reason",m.reason);put(result,"prefixBytes",bytes);put(result,"size",size<0?JSONObject.NULL:Long.valueOf(size));put(result,"grantRevision",revision);put(result,"at",System.currentTimeMillis());
+   synchronized(this){
+    JSONObject current=profile(id);
+    if(!sameDocumentGrant(u.toString(),revision,current)||!profileRead(current)){
+     JSONObject stale=new JSONObject();put(stale,"error","Document selection changed; inspect the current grant again.");put(stale,"grantRevision",revision);return stale.toString();
+    }
+    put(current,"grantRevision",revision);put(current,"size",size);put(current,"header",result);persist(current);
+   }
   }catch(IOException|RuntimeException e){put(result,"error","Unable to read header; check document access.");}
   return result.toString();
  }
  @JavascriptInterface public String previewNesTiles(String id){
   JSONObject p=profile(id),result=new JSONObject();
   if(p==null||!profileRead(p)){put(result,"error","Document grant unavailable");return result.toString();}
-  try(InputStream in=getContentResolver().openInputStream(Uri.parse(p.optString("uri")))){
+  String uri=p.optString("uri"),revision=grantRevision(p);
+  try(InputStream in=getContentResolver().openInputStream(Uri.parse(uri))){
    if(in==null)throw new IOException("Provider returned no stream");
-   byte[] pixels=NesVisual.pixels(in);put(result,"width",128);put(result,"height",256);put(result,"pixels",android.util.Base64.encodeToString(pixels,android.util.Base64.NO_WRAP));
+   byte[] pixels=NesVisual.pixels(in);
+   synchronized(this){JSONObject current=profile(id);if(!sameDocumentGrant(uri,revision,current)||!profileRead(current)){put(result,"error","Document selection changed; preview the current grant again.");return result.toString();}}
+   put(result,"grantRevision",revision);put(result,"width",128);put(result,"height",256);put(result,"pixels",android.util.Base64.encodeToString(pixels,android.util.Base64.NO_WRAP));
   }catch(IOException e){put(result,"error",trimmed(e.getMessage(),"Document is unsupported or truncated.",160));}
   catch(RuntimeException e){put(result,"error","Unable to read the local document; relink to retry.");}
+  return result.toString();
+ }
+ @JavascriptInterface public String previewVerifiedSprite(String id){
+  JSONObject p=profile(id),result=new JSONObject();
+  if(p==null||!profileRead(p)){put(result,"error","Document grant unavailable");return result.toString();}
+  String uri=p.optString("uri"),revision=grantRevision(p);put(result,"grantRevision",revision);
+  try{
+   long size=documentSize(Uri.parse(uri));
+   if(size<=0||size>RomSpriteRecipes.MAX_ROM_BYTES){put(result,"error","No verified local sprite recipe for this document size.");return result.toString();}
+   RomSpriteRecipes.Sprite sprite;
+   try(InputStream in=getContentResolver().openInputStream(Uri.parse(uri))){
+    if(in==null)throw new IOException("Provider returned no stream");
+    sprite=RomSpriteRecipes.sprite(in);
+   }
+   synchronized(this){
+    JSONObject current=profile(id);
+    if(!sameDocumentGrant(uri,revision,current)||!profileRead(current)){put(result,"error","Document selection changed; verify the current grant again.");return result.toString();}
+   }
+   if(sprite==null){put(result,"error","No exact verified sprite recipe for this cartridge revision.");return result.toString();}
+   put(result,"width",sprite.width);put(result,"height",sprite.height);put(result,"label",sprite.label);
+   put(result,"pixels",android.util.Base64.encodeToString(sprite.pixels,android.util.Base64.NO_WRAP));
+  }catch(IOException|RuntimeException e){put(result,"error","Unable to verify the local document. Relink or try again.");}
   return result.toString();
  }
  @JavascriptInterface public String apps(){

@@ -19,3 +19,11 @@ let hasStory=false,practice=false
 for(let d=0;d<100;d++){let q=N.daily(games,now+d*86400000);if(q.kind==='story')hasStory=true;else practice=true}
 assert.ok(hasStory&&practice)
 console.log('NEWS_PASS: deterministic local editions, real local metrics, optional bounded story, persistence and unchanged ROM list')
+const dated={serviceStory:{day:'2026-12-30',id:'parked',name:'Parked title',kind:'story',stage:1}}
+const restricted=N.current(dated,games,now,true)
+assert.notEqual(restricted.id,'parked')
+assert.equal(N.service(dated,games,now,'parked',true),null)
+assert.equal(dated.serviceStory.stage,1)
+assert.equal(N.current(dated,[['parked','Parked title']],now,true).stage,1)
+assert.equal(N.report(dated,games,null,now,true).service.id,restricted.id)
+console.log('NEWS_FEATURED_PASS: parked titles excluded from active stories without losing stored progress')

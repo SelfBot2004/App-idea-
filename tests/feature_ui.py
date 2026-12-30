@@ -15,7 +15,10 @@ with sync_playwright() as p:
     page.evaluate('travel(-1,0)')
     coins=page.evaluate('save.coins')
     page.evaluate("walkTo(points.find(p=>p.name==='Night Gazette'))")
-    page.get_by_role('heading',name='Night Gazette').wait_for()
+    # The actual 43-cell Central route can exceed 15 s in software WebGL.
+    # Keep the destination/interaction assertion and allow a bounded slow-render CI run.
+    page.get_by_role('heading',name='Night Gazette').wait_for(timeout=45000)
+    assert page.evaluate("area===-1 && paths.length===0 && target===null && dist(player,points.find(p=>p.name==='Night Gazette'))<1.22")
     assert 'FICTIONAL STATION NEWS' in page.inner_text('section')
     assert 'No emulator achievements have been inferred' in page.inner_text('section')
     page.get_by_text('Help at the service desk',exact=True).tap()

@@ -7,6 +7,9 @@ with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=exe,args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  page=browser.new_page(viewport={'width':920,'height':414},has_touch=True)
  page.set_default_timeout(7000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ # Software WebGL reconstruction during a cold navigation/reload can take longer
+ # than ordinary UI actions on a contended CI runner. Bound navigation separately.
+ page.set_default_navigation_timeout(25000)
  page.goto(Path('assets/index.html').resolve().as_uri());page.wait_for_function('typeof fixedScene!=="undefined" && fixedScene && hits.length>0')
  assert page.evaluate('!!gl')
  # Actual on-air menu > archive > original long-running episode, then sequential replay of a long meeting.

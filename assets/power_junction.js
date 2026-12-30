@@ -6,7 +6,8 @@ const powerRoomTones=Object.freeze(['#8dffdc','#ffbd86','#d2b5ff','#8bd7ff']);
 const powerSocketXs=Object.freeze([-8.4,-6,-3.6,-1.2,1.2,3.6,6,8.4]);
 function powerEntries(){
  const p=Number.isInteger(powerPage)?Math.max(0,powerPage):0;
- return (Array.isArray(roms)?roms:[]).slice(p*8,p*8+8);
+ const active=typeof getPowerRoms==='function'?getPowerRoms():roms;
+ return (Array.isArray(active)?active:[]).slice(p*8,p*8+8);
 }
 function powerLayout(){
  if(area===8){
@@ -14,7 +15,7 @@ function powerLayout(){
   const entries=powerEntries();
   powerSocketXs.forEach((x,i)=>{
    const e=entries[i];
-   if(e){const [id,name]=e;point(x,-2.6,name,()=>enterPowerSocket(id,name),ice,1.0,1.28);points.at(-1).romId=id}
+   if(e){const [id,name]=e;point(x,-2.6,name,()=>enterPowerSocket(id,name),powerCuratedColor(e)||ice,1.0,1.28);points.at(-1).romId=id}
    else point(x,-2.6,'Link game',library,'#b6b8cd',.97,1.28);
    points.at(-1).socketSlot=i;
   });
@@ -120,7 +121,7 @@ function powerPortal(x,z,i){
  label(x,.25,z-.47,powerRoomNames[i+1].toUpperCase(),c,.105,2.48,'900');
 }
 function powerSocket(x,i,entry){
- const col=entry?powerRoomTones[(i%3)+1]:'#b8b8cd',z=-3.98;
+ const theme=powerCuratedProfile(entry),col=entry?(theme?.colour||powerRoomTones[(i%3)+1]):'#b8b8cd',z=-3.98;
  // Massive wall socket section. All socket pieces sit behind the walkable boundary.
  block(x,.16,z-.13,2.16,3.08,.54,'#b6b4b4');
  block(x,.21,z+.16,1.98,2.61,.25,'#55596e');
@@ -135,6 +136,8 @@ function powerSocket(x,i,entry){
    rect(x+s*.36,1.095,z+.375,.30,.12,'#272e43');
   }
   rect(x,1.97,z+.375,.16,.34,'#303649');
+ }else if(theme){
+  powerCuratedMachine(x,z,theme);
  }else{
   block(x,.90,z+.40,1.09,1.18,.35,navy);
   block(x,1.0,z+.60,.92,.99,.11,col);
@@ -148,10 +151,11 @@ function powerSocket(x,i,entry){
  rect(x,2.77,z+.35,1.91,.28,navy);
  label(x,2.91,z+.365,'PORT '+String((Math.max(0,powerPage)*8)+i+1).padStart(2,'0'),cream,.137,1.77,'800');
  rect(x,.40,z+.363,1.63,.21,navy);
- label(x,.505,z+.375,entry?'LINKED GAME':'EMPTY • LINK GAME',entry?ice:'#c1b9d2',.095,1.53,'750');
+ label(x,.505,z+.375,entry?(theme?'LINKED • '+theme.system:'LINKED GAME'):'EMPTY • LINK GAME',entry?ice:'#c1b9d2',.10,1.53,'750');
  const name=entry?String(entry[1]):'VACANT';
- rect(x,3.255,z+.085,2.12,.35,navy);
- label(x,3.43,z+.094,name.length>14?name.slice(0,13)+'…':name,entry?col:cream,.245,2.04,'900');
+ if(theme){powerCuratedNameplate(x,z,theme,name);powerCuratedPlatform(x,theme)}
+ else{rect(x,3.255,z+.085,2.12,.35,navy);
+ label(x,3.43,z+.094,name.length>14?name.slice(0,13)+'…':name,entry?col:cream,.245,2.04,'900');}
  for(let s of [-1,1])for(let y of [.44,2.55]){arch(x+s*.79,y,z+.366,0,.054,'#5b5969',0,tau,10);rect(x+s*.79,y-.012,z+.368,.073,.024,'#dbd3bc')}
  block(x,3.14,z-.04,2.17,.13,.37,navy);
  rect(x,3.18,z+.162,1.98,.053,col);
@@ -322,4 +326,204 @@ function powerGateInCommunity(){
  tile(x-.20,.042,z-.33,.10,.27,ice);tile(x+.20,.042,z-.33,.10,.27,ice);
  tile(x,.045,z+.52,.13,.27,ice);
  label(x,.36,z+.57,'POWER JUNCTION',ice,.16,2.20,'900');
+}
+
+// Curated linked-game architecture uses original industrial visual motifs only.
+// Exact title/system/color supplied by the catalogue, never a fabricated playable entry.
+// No franchise logos, sprites, game footage, audio, or extracted assets are included here.
+function powerCuratedHash(text){
+ let h=2166136261;
+ for(const ch of String(text??'').slice(0,300)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}
+ return h>>>0;
+}
+function powerCuratedProfile(entry){
+ if(!entry||typeof curatedMatch!=='function'||typeof curatedFileMatch!=='function'||typeof profileFor!=='function')return null;
+ const profile=profileFor(entry[0]);
+ if(!profile)return null;
+ const hit=curatedFileMatch(profile),row=curatedMatch(profile);
+ // Filename-only recognition is useful in browsing, but never auto-themes an unverified-size socket.
+ if(!hit||!Number.isSafeInteger(profile.size)||profile.size!==hit.file.size||!row||typeof row.id!=='string'||typeof row.name!=='string')return null;
+ const name=row.name,txt=(row.id+' '+name).toLowerCase(),seed=powerCuratedHash(row.id);
+ let motif=seed%10;
+ // The generic visual language reflects broad genres, NOT copied character/logo designs.
+ if(row.id==='streetfighter')motif=7;
+ else if(row.id==='donkeykong')motif=8;
+ else if(row.id==='kirby')motif=9;
+ else if(row.id==='megaman')motif=5;
+ else if(row.id==='warioware')motif=3;
+ else if(/kart|racing|racer|need.for.speed|gran.turismo/.test(txt))motif=5;
+ else if(/mario|platform/.test(txt))motif=0;
+ else if(/sonic|speed|runner/.test(txt))motif=1;
+ else if(/pok[eé]mon|monster|creature/.test(txt))motif=2;
+ else if(/pac.man|maze|puzzle|tetris/.test(txt))motif=3;
+ else if(/zelda|quest|adventure|metroid/.test(txt))motif=4;
+ else if(/grand.theft|\bgta\b|san.andreas|city|crime/.test(txt))motif=6;
+ const palette=['#e7ac7b','#7fd9ed','#a6e0a4','#f3d27e','#d3b5ff','#ee9da9','#b9cb9a','#eea477','#baa077','#f0a9c8'];
+ const colour=/^#[0-9a-f]{6}$/i.test(row.color||'')?row.color.toLowerCase():palette[motif];
+ const system=typeof hit.file.system==='string'?hit.file.system.slice(0,18):'';
+ return {id:row.id,name,title:hit.file.title,system,colour,motif,seed};
+}
+function powerCuratedColor(entry){return powerCuratedProfile(entry)?.colour||null}
+function powerCuratedNameplate(x,z,theme,actualName){
+ // Exact franchise is printed above a compact local-title placard; full exact title
+ // remains in the linked point/active badge. No stylized franchise logo.
+ const title=String(theme.title||actualName),name=String(theme.name),col=theme.colour;
+ rect(x,3.255,z+.085,2.12,.51,navy);
+ rect(x,3.268,z+.091,2.04,.037,col);
+ rect(x,3.722,z+.091,2.04,.035,col);
+ label(x,3.615,z+.100,name.length>18?name.slice(0,17)+'…':name,col,.228,2.03,'900');
+ label(x,3.392,z+.100,title.length>22?title.slice(0,21)+'…':title,cream,.168,2.03,'800');
+}
+function powerCuratedPlatform(x,t){
+ // Flat decals only, within exact original socket point floor; no new collision.
+ const z=-2.65,c=t.colour,k=t.motif;
+ tile(x,.031,z,2.06,.82,'#20283d');
+ tile(x,.034,z-.36,1.96,.07,c);
+ tile(x,.034,z+.36,1.96,.07,c);
+ if(k===0){
+  for(let j=0;j<3;j++)tile(x+(j-1)*.45,.038,z,.31,.35,c);
+ }else if(k===1){
+  for(let j=0;j<4;j++){
+   const a=x-.72+j*.40;
+   quad([a,.038,z-.21],[a+.12,.038,z-.21],[a+.36,.038,z+.19],[a+.24,.038,z+.19],c);
+  }
+ }else if(k===2){
+  rim(x,.039,z,.19,.064,c,20);
+  for(let s of [-1,1])tile(x+s*.50,.038,z,.30,.12,c);
+ }else if(k===3){
+  for(let s of [-1,1]){
+   tile(x+s*.42,.038,z,.48,.07,c);tile(x+s*.65,.039,z-.12,.07,.29,c);
+  }
+  tile(x,.039,z+.13,.40,.07,c);
+ }else if(k===4){
+  rim(x,.039,z,.25,.04,c,20);
+  for(let a=0;a<4;a++)tile(x+.40*cos(a*pi/2),.04,z+.22*sin(a*pi/2),.10,.10,cream);
+ }else if(k===5){
+  for(let j=-1;j<=1;j++)tile(x+j*.49,.038,z,.34,.09,c);
+  tile(x,.038,z-.19,1.75,.035,cream);
+ }else if(k===7){
+  for(let side of [-1,1]){const a=x+side*.42;tile(a,.038,z,.46,.42,c);tile(a,.04,z,.19,.20,navy)}
+  tile(x,.038,z,.13,.59,cream);
+ }else if(k===8){
+  for(let j=-2;j<=2;j++)tile(x+j*.31,.038,z,.22,.46,j%2?cream:c);
+ }else if(k===9){
+  for(let j=-1;j<=1;j++)rim(x+j*.60,.039,z,.17,.045,j===0?cream:c,16);
+ }else{
+  tile(x-.44,.038,z,.055,.55,c);tile(x+.44,.038,z,.055,.55,c);
+  for(let j=-1;j<=1;j++)tile(x,.038,z+j*.16,.11,.08,cream);
+ }
+}
+function powerCuratedMachine(x,z,t){
+ const c=t.colour,k=t.motif,shapeZ=z+.49,seed=t.seed;
+ // Common fantasy connection collar behind each unique original machine.
+ arch(x,1.56,z+.364,.69,.095,c,0,tau,28);
+ block(x,2.04,shapeZ,.36,.23,.26,navy);
+ switch(k){
+  case 0: // modular copper / ceramic workshop
+   block(x,.84,shapeZ,1.12,1.31,.34,'#4f4054');
+   block(x,.94,z+.63,.89,1.10,.075,c);
+   rect(x,1.12,z+.671,.65,.68,navy);
+   for(let s of [-1,1]){
+    arch(x+s*.34,1.52,z+.676,.13,.058,cream,0,tau,18);
+    rect(x+s*.34,1.39,z+.679,.10,.25,'#2d394d');
+   }
+   rect(x,1.14,z+.679,.37,.12,c);
+   for(let j=0;j<3;j++)rect(x,1.84+j*.066,z+.678,.58,.034,'#685568');
+   break;
+  case 1: // streamlined rail housing and vent slits
+   block(x,.94,shapeZ,1.18,1.05,.34,navy);
+   for(let s of [-1,1]){
+    quad([x+s*.28,.94,z+.666],[x+s*.59,.94,z+.666],[x+s*.60,2.04,z+.666],[x+s*.38,1.66,z+.666],c);
+    for(let j=0;j<4;j++)rect(x+s*.47,1.01+j*.135,z+.670,.16,.034,cream);
+   }
+   rect(x,1.15,z+.669,.52,.65,'#354e64');
+   for(let j=0;j<4;j++)rect(x-.19+j*.124,1.56,z+.672,.082,.055,c);
+   rect(x,1.16,z+.673,.40,.047,cream);
+   break;
+  case 2: // research instrument optics, original capsule face
+   block(x,.94,shapeZ,1.12,1.05,.34,'#314858');
+   arch(x,1.49,z+.665,0,.44,'#172e43',0,tau,24);
+   arch(x,1.49,z+.671,.35,.085,c,0,tau,24);
+   arch(x,1.49,z+.676,.15,.095,'#527783',0,tau,20);
+   arch(x,1.49,z+.679,0,.13,cream,0,tau,16);
+   for(let j=0;j<3;j++)rect(x+(j-1)*.25,1.02,z+.674,.13,.085,[c,cream,violet][(seed+j)%3]);
+   rect(x,1.94,z+.672,.52,.08,c);
+   break;
+  case 3: // abstract signal routing board, no replica maze
+   block(x,.87,shapeZ,1.13,1.23,.34,navy);
+   rect(x,1.01,z+.669,.88,.95,'#3c4155');
+   for(let j=-2;j<=2;j++)for(let h=0;h<5;h++){
+    let u=x+j*.15,y=1.14+h*.15;
+    if((j+2+h+seed)%3===0)rect(u,y,z+.674,.15,.04,c);
+    else rect(u,y,z+.674,.042,.15,cream);
+   }
+   rect(x,1.92,z+.676,.82,.048,c);
+   break;
+  case 4: // bronze observatory dial / star-map instrument
+   block(x,.91,shapeZ,1.12,1.16,.34,'#4b4059');
+   arch(x,1.55,z+.663,0,.46,navy,0,tau,28);
+   arch(x,1.55,z+.671,.35,.085,c,0,tau,28);
+   for(let j=0;j<8;j++)rect(x+cos(j*pi/4)*.29,1.55+sin(j*pi/4)*.29,z+.677,.058,.054,cream);
+   rect(x,1.55,z+.681,.04,.26,c);
+   arch(x,1.55,z+.683,0,.059,cream,0,tau,12);
+   rect(x,1.04,z+.674,.67,.062,c);
+   break;
+  case 5: // twin turbine housing and performance dashboard
+   block(x,.99,shapeZ,1.19,1.04,.34,'#4d3c54');
+   for(let s of [-1,1]){
+    arch(x+s*.29,1.56,z+.665,0,.245,navy,0,tau,20);
+    arch(x+s*.29,1.56,z+.672,.175,.07,c,0,tau,20);
+    for(let j=0;j<5;j++)rect(x+s*.29-.13+j*.065,1.46,z+.678,.026,.20,'#82909e');
+   }
+   rect(x,1.19,z+.679,.91,.085,cream);
+   rect(x,1.30,z+.676,.56,.06,c);
+   break;
+  case 6: // original city utility relay, road-stripe control trim
+   block(x,.92,shapeZ,1.19,1.13,.34,'#464f58');
+   rect(x,1.20,z+.667,.84,.69,navy);
+   rect(x,1.73,z+.674,.69,.095,c);
+   for(let j=0;j<4;j++)rect(x-.28+j*.18,1.47,z+.675,.11,.11,j%2?c:cream);
+   for(let j=0;j<3;j++)rect(x-.26+j*.26,1.26,z+.677,.15,.045,'#687886');
+   for(let s of [-1,1])rect(x+s*.42,1.05,z+.675,.035,.82,c);
+   break;
+  case 7: // paired competition gauges; original training relay motif
+   block(x,.89,shapeZ,1.14,1.21,.34,'#4d3746');
+   for(let side of [-1,1]){
+    arch(x+side*.29,1.55,z+.666,0,.235,navy,0,tau,20);
+    arch(x+side*.29,1.55,z+.672,.17,.065,side<0?c:cream,0,tau,20);
+    rect(x+side*.29,1.55,z+.676,.035,.15,side<0?cream:c);
+    rect(x+side*.28,1.17,z+.679,.29,.062,side<0?c:cream);
+   }
+   rect(x,1.94,z+.676,.91,.07,c);rect(x,1.33,z+.678,.07,.10,cream);
+   break;
+  case 8: // cargo instrument with wooden casing and metal corner guards
+   block(x,.88,shapeZ,1.17,1.20,.34,'#664d44');
+   for(let j=-2;j<=2;j++)rect(x+j*.18,1.01,z+.666,.158,.96,j%2?'#8b6d56':'#b39370');
+   for(let y of [1.04,1.82])rect(x,y,z+.671,1.03,.115,navy);
+   for(let side of [-1,1]){
+    rect(x+side*.44,1.08,z+.674,.10,.80,'#c5b6a0');
+    for(let y of [1.17,1.82])rect(x+side*.44,y,z+.677,.048,.055,navy);
+   }
+   rect(x,1.36,z+.676,.46,.24,navy);rect(x,1.49,z+.679,.34,.045,c);
+   break;
+  case 9: // soft-cornered orbit instrument and optical aperture, no character art
+   block(x,.93,shapeZ,1.10,1.09,.34,'#71546d');
+   arch(x,1.52,z+.665,0,.46,navy,0,tau,28);
+   arch(x,1.52,z+.671,.37,.08,c,0,tau,28);
+   for(let j=0;j<3;j++){
+    let angle=j*tau/3+pi/2,u=x+.245*cos(angle),y=1.52+.245*sin(angle);
+    arch(u,y,z+.677,0,.083,cream,0,tau,14);
+   }
+   arch(x,1.52,z+.682,.13,.055,c,0,tau,20);
+   rect(x,1.03,z+.675,.66,.075,c);
+   break;
+
+ }
+ // Distinct, round cable routes from each linked machine to the common trunk.
+ const sign=(seed&1)?1:-1,dx=.62+.08*((seed>>>4)%3);
+ powerTube([[x,2.22,shapeZ],[x,2.48,z+.40],[x+sign*.20,2.71,z+.28],
+  [x+sign*dx,2.98,z+.12],[x+sign*dx,3.31,z-.11],[x+sign*dx,3.65,z-.39],
+  [x+sign*dx*.7,4.12,z-.57],[x,4.44,z-.67]],.135,'#263247',12);
+ for(let s of [1,2,3])block(x+sign*dx,2.95+s*.20,z-.11,.31,.066,.28,c);
+ light(x,1.54,z+.69,.62,c,.12);
 }

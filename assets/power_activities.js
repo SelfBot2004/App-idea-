@@ -168,6 +168,7 @@ function powerLounge(){
  btn('Darts · three-dart target',powerDarts).className='go';
  btn('Five-question pub quiz',powerQuiz);
  btn('Domino table chain',powerDomino);
+ if(typeof guestMeetingsMenu==='function')btn('Meet visiting game characters',guestMeetingsMenu);
  if(typeof appendDistrictSessions==='function')appendDistrictSessions(9);
 }
 function powerDarts(){

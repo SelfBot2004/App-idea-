@@ -2,6 +2,86 @@
 // Native document links only. Profiles and packs remain local; cabinet status does not
 // imply an emulator ran the game. This script loads after hub.js and before travel.js.
 let cabinetMode='',cabinetId=null,cabinetStatus='',cabinetProfiles=[],cabinetArtDb=null,cabinetArtFailed=false,cabinetArtUrls=[],cabinetArtElements=[]
+// Separate local presentation preference: never changes Android document grants.
+const POWER_PREF_KEY='nightshift-power-selection-v1'
+let powerRoms=[],cabinetView='auto',powerOverrides=new Map()
+function powerIdentity(p){
+ return JSON.stringify([p.source||'document',p.file||'',Number.isSafeInteger(p.size)?p.size:null,typeof p.grantRevision==='string'||Number.isSafeInteger(p.grantRevision)?p.grantRevision:null])
+}
+function readPowerOverrides(){
+ try{
+  const raw=JSON.parse(localStorage.getItem(POWER_PREF_KEY)||'[]')
+  if(!Array.isArray(raw))return
+  powerOverrides=new Map(raw.slice(0,4096).filter(x=>Array.isArray(x)&&x.length===3&&typeof x[0]==='string'&&typeof x[1]==='string'&&typeof x[2]==='boolean').map(([id,identity,on])=>[id,{identity,on}]))
+ }catch(e){}
+}
+readPowerOverrides()
+function getPowerRoms(){return powerRoms}
+function powerActive(id){return powerRoms.some(q=>q[0]===id)}
+// A name-only catalog hit cannot automatically admit unknown-size or renamed files.
+function exactCurated(p){
+ if(typeof curatedMatch!=='function'||typeof p.file!=='string'||!Number.isSafeInteger(p.size)||p.size<=0)return null
+ const hit=typeof curatedFileMatch==='function'?curatedFileMatch(p):null
+ if(hit)return hit.file.size===p.size?hit.group:null
+ const c=curatedMatch(p)
+ return c&&Array.isArray(c.files)&&c.files.some(f=>f.name===p.file&&f.size===p.size)?c:null
+}
+function rebuildPowerRoms(){
+ const valid=cabinetProfiles.filter(p=>p.readable!==false),eligible=valid.filter(p=>!!exactCurated(p))
+ const preferred=typeof curatedPrimaryEntries==='function'?curatedPrimaryEntries(eligible):[]
+ const byId=new Map(valid.map(p=>[p.id,p])),ids=[],used=new Set()
+ function append(p){
+  if(!p||used.has(p.id)||byId.get(p.id)!==p)return
+  used.add(p.id);ids.push(p.id)
+ }
+ // Fixed catalog order; manual/legacy documents preserve the default active state.
+ for(const p of Array.isArray(preferred)?preferred:[])append(p)
+ for(const p of valid)if(p.source!=='folder')append(p)
+ for(const p of valid){
+  const v=powerOverrides.get(p.id)
+  if(v&&v.identity===powerIdentity(p)&&v.on)append(p)
+ }
+ const labels=new Map(roms),active=[],usedLabels=new Set()
+ for(const id of ids){
+  const p=byId.get(id),v=powerOverrides.get(id)
+  if(v&&v.identity===powerIdentity(p)&&!v.on)continue
+  const defaultTitle=p.title===p.file||p.title===p.file?.replace(/\.[^.]+$/,'')
+  const base=defaultTitle&&exactCurated(p)&&typeof curatedTitleName==='function'?curatedTitleName(p):labels.get(id)
+  let name=base,i=2;while(usedLabels.has(name))name=base+' ['+(i++)+']'
+  usedLabels.add(name);active.push([id,name])
+ }
+ powerRoms=active
+}
+function setPowerPreference(id,expected,on){
+ refresh();const p=profileFor(id)
+ if(!p||p.readable===false||powerIdentity(p)!==expected){cabinetStatus='Document link changed or access is missing. Refresh or relink before changing the featured arcade.';return false}
+ const next=new Map(powerOverrides);next.set(id,{identity:expected,on})
+ // Do not silently claim success if local preference storage fails.
+ try{
+  const raw=JSON.stringify([...next].map(([key,v])=>[key,v.identity,v.on]))
+  if(next.size>4096)throw Error('Preference limit')
+  localStorage.setItem(POWER_PREF_KEY,raw)
+ }catch(e){cabinetStatus='Could not save the arcade selection locally. No document link was changed.';return false}
+ powerOverrides=next
+ refresh();cabinetStatus=on?'Added to the power junction.':'Removed from the power junction. The linked game and profile remain in your vault.'
+ return true
+}
+function offerPowerCabinet(id){
+ refresh();const p=profileFor(id)
+ if(!p){cabinetStatus='Cabinet missing. Refresh your game library.';return library()}
+ if(powerActive(id))return locatePowerCabinet(id)
+ cabinetPanel(p.title,'feature',id)
+ add('p',p.readable===false?'Access is missing. Relink the document before adding it to the power junction.':'This linked game is in your full vault, but is not currently on the power strip. Add it explicitly to expose its socket.')
+ const identity=powerIdentity(p)
+ if(p.readable!==false){
+  btn('Add to power junction',()=>{
+   if(setPowerPreference(id,identity,true))locatePowerCabinet(id)
+   else game(id,p.title)
+  }).className='go'
+ }
+ btn('Cabinet profile',()=>game(id,p.title))
+ btn('All cabinets',()=>library('all'))
+}
 const cabinetSystems=['Auto / unknown','NES','SNES','Nintendo 64','Game Boy','Game Boy Color','Game Boy Advance','Nintendo DS','Nintendo 3DS','GameCube / Wii','Switch','Master System','Mega Drive / Genesis','Game Gear','Saturn','Dreamcast','PlayStation','PlayStation 2','PSP','Arcade','PC / other']
 function cabinetRead(method,args=[],fallback=null){
  try{if(native&&typeof native[method]==='function')return JSON.parse(native[method](...args));}catch(e){}return fallback
@@ -9,15 +89,20 @@ function cabinetRead(method,args=[],fallback=null){
 function profileFor(id){return cabinetProfiles.find(p=>p.id===id)}
 function cabinetResetMedia(){for(let e of cabinetArtElements){if(typeof e.pause==='function')e.pause();e.removeAttribute?.('src')}for(let u of cabinetArtUrls)URL.revokeObjectURL(u);cabinetArtUrls=[];cabinetArtElements=[]}
 function cabinetSafeString(value,fallback='',limit=240){return typeof value==='string'?value.slice(0,limit):fallback}
+function powerVisualSignature(){
+ const byId=new Map(cabinetProfiles.map(p=>[p.id,p]))
+ return JSON.stringify(powerRoms.map(([id,label])=>[id,label,powerIdentity(byId.get(id)),exactCurated(byId.get(id))?.id||'']))
+}
 function refresh(){
- const before=typeof roms!=='undefined'?JSON.stringify(roms):''
+ const before=powerVisualSignature()
  let all=cabinetRead('profiles',[],null)
  if(!Array.isArray(all)){
-  let legacy=cabinetRead('titles',[],{})
+  let legacy=native&&typeof native.profiles==='function'?{}:cabinetRead('titles',[],{})
   all=legacy&&typeof legacy==='object'?Object.entries(legacy).map(([id,title])=>({id,title,file:title,system:'Auto / unknown',readable:true,emulator:''})):[]
  }
- const ids=new Set()
- cabinetProfiles=all.filter(p=>p&&typeof p.id==='string'&&typeof p.title==='string'&&!ids.has(p.id)&&ids.add(p.id)).map(p=>({...p,title:cabinetSafeString(p.title,'Game document',120)||'Game document'}))
+ const ids=new Set(),identities=new Map(),conflicts=new Set()
+ for(const p of all){if(!p||typeof p.id!=='string')continue;const fp=powerIdentity(p);if(identities.has(p.id)&&identities.get(p.id)!==fp)conflicts.add(p.id);else identities.set(p.id,fp)}
+ cabinetProfiles=all.filter(p=>p&&typeof p.id==='string'&&typeof p.title==='string'&&!conflicts.has(p.id)&&!ids.has(p.id)&&ids.add(p.id)).map(p=>({...p,title:cabinetSafeString(p.title,'Game document',120)||'Game document'}))
  cabinetProfiles.sort((a,b)=>a.title.localeCompare(b.title)||a.id.localeCompare(b.id))
  const names=new Map()
  for(let p of cabinetProfiles)names.set(p.title,(names.get(p.title)||0)+1)
@@ -28,11 +113,13 @@ function refresh(){
   if(used.has(name)){while(used.has(p.title+' ['+i+']')||names.has(p.title+' ['+i+']'))i++;name=p.title+' ['+i+']'}
   used.add(name);return [p.id,name]
  })
+ rebuildPowerRoms()
+ if(typeof powerPage!=='undefined')powerPage=Math.max(0,Math.min(powerPage,Math.max(0,Math.ceil(powerRoms.length/8)-1)))
  // Align geometry page and selected cabinet with the new native list.
  pageIndex=Math.max(0,Math.min(pageIndex,Math.max(0,Math.ceil(roms.length/8)-1)))
  if(typeof area!=='undefined'&&area===4)layout()
  // Power junction is rebuilt only when cabinet IDs/titles actually change, never recursively.
- if(typeof area!=='undefined'&&area===8&&before!==JSON.stringify(roms)&&typeof refreshPowerVisuals==='function')refreshPowerVisuals()
+ if(typeof area!=='undefined'&&area===8&&before!==powerVisualSignature()&&typeof refreshPowerVisuals==='function')refreshPowerVisuals()
 }
 function cabinetState(p){
  if(p.readable===false)return 'Access missing · relink document'
@@ -50,24 +137,30 @@ function stationResult(message,kind){
  cabinetStatus=cabinetSafeString(message,'',300)
  if(dlg.open&&cabinetMode==='vault'&&body.dataset.cabinetPanel==='vault')library()
  else if(dlg.open&&cabinetMode==='profile'&&body.dataset.cabinetPanel==='profile'&&cabinetId){refresh();const p=profileFor(cabinetId);if(p)game(cabinetId,p.title);else library()}
- else if(typeof note==='function')note(cabinetStatus)
+ else{if(kind==='changed'||kind==='error')refresh();if(typeof note==='function')note(cabinetStatus)}
 }
 function cabinetRefreshStatus(){
  if(dlg.open&&body.dataset.cabinetPanel==='profile'&&cabinetMode==='profile'&&cabinetId){
   // Return from an emulator or picker: reread actual grant/handler state.
   const id=cabinetId;refresh();const p=profileFor(id);if(p)game(id,p.title);else library()
  }else if(dlg.open&&body.dataset.cabinetPanel==='vault'&&cabinetMode==='vault')library()
+ else refresh()
 }
 function cabinetPanel(title,mode,id=null){
  cabinetResetMedia();panel(title);cabinetMode=mode;cabinetId=id;body.dataset.cabinetPanel=mode
  const status=add('p',cabinetStatus);status.hidden=!cabinetStatus;status.setAttribute('role','status')
  status.dataset.cabinetStatus='1';cabinetStatus=''
 }
-function library(){
- refresh();cabinetPanel('Game vault','vault')
+function library(view=cabinetView){
+ refresh();cabinetView=view==='featured'?'featured':view==='all'?'all':cabinetView;
+ const currentView=cabinetView==='auto'?(cabinetProfiles.some(p=>p.source==='folder'&&exactCurated(p))?'featured':'all'):cabinetView
+ cabinetPanel('Game vault','vault')
  add('p','Link your own game files. Nightshift hands the selected document to a compatible installed app; game support and saves belong to that app.')
  if(native){btn('＋ Link ROM',()=>cabinetAction('pick')).className='go';if(typeof native.pickFolder==='function')btn('＋ Link ROM folder',()=>cabinetAction('pickFolder'))}
  else add('p','File linking is available in the Android app.')
+ const featured=btn('Featured arcade',()=>library('featured'));featured.setAttribute('aria-pressed',String(currentView==='featured'))
+ const full=btn('Full library',()=>library('all'));full.setAttribute('aria-pressed',String(currentView==='all'))
+ add('p',powerRoms.length+' active power socket'+(powerRoms.length===1?'':'s')+' · folder links use the curated selection; manual links remain featured. All linked games stay in the vault.')
  add('p',roms.length+' local cabinet'+(roms.length===1?'':'s')+' · '+(roms.length?Math.ceil(roms.length/8):0)+' banks')
  if(!roms.length){add('p','No games linked yet. Add a document from your Android Files picker.');return}
  const search=add('input','');search.placeholder='Search titles or systems';search.setAttribute('aria-label','Search linked games')
@@ -77,9 +170,10 @@ function library(){
 
  const list=add('div',''),pager=add('div',''),bankSize=48
  let listPage=0
- const rows=roms.map(([id,name],i)=>({id,name,i,p:profileFor(id)}))
+ const byId=new Map(cabinetProfiles.map(p=>[p.id,p])),indices=new Map(roms.map((r,i)=>[r[0],i]))
+ const rows=(currentView==='featured'?powerRoms:roms).map(([id,name])=>({id,name,i:indices.get(id),p:byId.get(id)}))
  function display(){
-  const query=search.value.toLowerCase().trim(),filtered=rows.filter(r=>(!platform.value||r.p.system===platform.value||r.p.header?.family===platform.value)&&[r.name,r.p.file,r.p.system,r.p.header?.title,r.p.header?.product,r.p.header?.region,r.p.header?.status].filter(Boolean).join(' ').toLowerCase().includes(query))
+  const query=search.value.toLowerCase().trim(),filtered=rows.filter(r=>(!platform.value||r.p.system===platform.value||r.p.header?.family===platform.value)&&[r.name,r.p.title,r.p.file,r.p.system,typeof curatedTitleName==='function'&&exactCurated(r.p)?curatedTitleName(r.p):'',r.p.header?.title,r.p.header?.product,r.p.header?.region,r.p.header?.status].filter(Boolean).join(' ').toLowerCase().includes(query))
   const pages=Math.max(1,Math.ceil(filtered.length/bankSize))
   listPage=Math.max(0,Math.min(listPage,pages-1));list.replaceChildren();pager.replaceChildren()
   for(const {id,name,i,p} of filtered.slice(listPage*bankSize,(listPage+1)*bankSize)){
@@ -87,10 +181,10 @@ function library(){
    add('small',cabinetState(p)+' · '+(p.system||'Auto / unknown'),row)
    if(p.header?.format)add('small','Last header: '+cabinetSafeString(p.header.format,'',100),row)
    const a=add('button',name,row);a.onclick=()=>game(id,name)
-   if(typeof locatePowerCabinet==='function'){const socket=add('button','Locate socket',row);socket.className='go';socket.onclick=()=>locatePowerCabinet(id)}
+   if(typeof locatePowerCabinet==='function'){const active=powerActive(id);const socket=add('button',active?'Locate socket':'Add / locate socket',row);socket.className=active?'go':'';socket.onclick=()=>active?locatePowerCabinet(id):offerPowerCabinet(id);socket.disabled=p.readable===false}
    const b=add('button','Locate '+(i+1),row);b.onclick=()=>{pageIndex=Math.floor(i/8);travel(4);walkTo(points[4+i%8])}
   }
-  if(!filtered.length)add('p','No matching titles.',list)
+  if(!filtered.length)add('p',currentView==='featured'&&!powerRoms.length?'No featured games yet. Open Full library to add a linked title.':'No matching titles.',list)
   if(pages>1){
    add('p','Page '+(listPage+1)+' of '+pages+' · '+filtered.length+' matches',pager)
    const prev=add('button','Previous page',pager),next=add('button','Next page',pager)
@@ -101,6 +195,13 @@ function library(){
  search.oninput=platform.onchange=()=>{listPage=0;display()}
  display()
 }
+function launchCurrentCabinet(p,preferred){
+ const identity=powerIdentity(p);refresh();const live=profileFor(p.id)
+ if(!live||live.readable===false||powerIdentity(live)!==identity){cabinetStatus='Document link changed; reopen the cabinet before launching.';return live?game(live.id,live.title):library()}
+ const checked=preferred?'playProfileChecked':'playChecked',legacy=preferred?'playProfile':'play'
+ if(typeof native?.[checked]==='function'&&typeof live.grantRevision==='string')return cabinetAction(checked,[live.id,live.grantRevision])
+ return cabinetAction(legacy,[live.id])
+}
 function game(id,name){
  refresh();const p=profileFor(id)
  if(!p){cabinetStatus='Cabinet not found.';return library()}
@@ -108,6 +209,14 @@ function game(id,name){
  add('p',cabinetState(p))
  add('small',p.source==='folder'?'FOLDER DOCUMENT':'DOCUMENT');add('p',p.file||p.title)
  add('small','SYSTEM');add('p',p.system||'Auto / unknown')
+ const curated=exactCurated(p)
+ if(curated){add('small','CURATED TITLE · exact filename and size');add('p',cabinetSafeString(curated.name,'',120));if(curated.description)add('p',cabinetSafeString(curated.description,'',300))}
+ add('p',powerActive(id)?'Featured on the power junction':'Full vault only · not on the power junction')
+ if(p.readable!==false&&typeof locatePowerCabinet==='function'){
+  const identity=powerIdentity(p),wasActive=powerActive(id)
+  btn(wasActive?'Remove from power junction':'Add to power junction',()=>{setPowerPreference(id,identity,!wasActive);game(id,p.title)})
+  btn(wasActive?'Locate socket':'Add / locate socket',()=>wasActive?locatePowerCabinet(id):offerPowerCabinet(id))
+ }
  if(p.handoffMessage)add('p',cabinetSafeString(p.handoffMessage,'',240))
  if(p.header?.format){add('small','LAST LOCAL HEADER INSPECTION');add('p',cabinetSafeString(p.header.format,'',120)+' · '+cabinetSafeString(p.header.status,'',100));if(p.header.title)add('p','Internal title: '+cabinetSafeString(p.header.title,'',120))}
  if(Array.isArray(p.history)&&p.history.length){
@@ -121,9 +230,9 @@ function game(id,name){
  if(p.emulator){
   const choices=cabinetRead('handlers',[id],[]);const saved=Array.isArray(choices)?choices.find(c=>c.package===p.emulator):null
   add('small','PREFERRED APP');add('p',saved?saved.label:'Saved app unavailable / not advertised for this file')
-  if(saved&&p.readable!==false)btn('Play with '+saved.label,()=>cabinetAction('playProfile',[id])).className='go'
+  if(saved&&p.readable!==false)btn('Play with '+saved.label,()=>launchCurrentCabinet(p,true)).className='go'
  }
- const open=btn('Open with…',()=>cabinetAction('play',[id]));open.className='go';open.disabled=p.readable===false
+ const open=btn('Open with…',()=>launchCurrentCabinet(p,false));open.className='go';open.disabled=p.readable===false
  if(native&&typeof native.updateProfile==='function'){
   btn('Edit cabinet profile',()=>cabinetEdit(p))
   btn(p.readable===false?'Relink document to restore access':'Relink document',()=>cabinetAction('relink',[id]))
@@ -131,10 +240,14 @@ function game(id,name){
  if(native&&typeof native.inspectVisual==='function'&&p.readable!==false){
   btn('Inspect local game graphics',()=>cabinetInspect(p))
  }
+ if(native&&typeof native.previewVerifiedSprite==='function'&&p.readable!==false&&typeof cabinetVerifiedSprite==='function'&&typeof hasVerifiedSpriteCandidate==='function'&&hasVerifiedSpriteCandidate(p)){
+  btn('Verified local game sprite',()=>cabinetVerifiedSprite(p))
+ }
  if(native&&typeof native.updateProfile==='function')btn('Local sprite / voice pack',()=>cabinetPack(p))
  btn('Unlink door',()=>cabinetUnlink(p))
- btn('All cabinets',library)
+ btn('All cabinets',()=>library('all'))
  if(typeof appendCabinetStory==='function')appendCabinetStory(id,p.title||name)
+ if(typeof appendGuestProfile==='function')appendGuestProfile(p)
 }
 function cabinetSelect(label,opts,value){
  add('small',label);let s=add('select','');s.setAttribute('aria-label',label)
@@ -167,7 +280,7 @@ function cabinetUnlink(p){
 }
 function cabinetInspect(p){
  cabinetPanel('Local ROM header & graphics','inspect',p.id)
- add('p','Checks a bounded local prefix (up to 66,048 bytes) for conventional iNES, GB/GBC, GBA, Mega Drive/Genesis and common SNES headers. Only classic iNES CHR-ROM tiles can be previewed. No game execution, title lookup, audio extraction, unpacking or file changes.')
+ add('p','Checks a bounded local prefix (up to 66,048 bytes) for conventional iNES, GB/GBC, GBA, Mega Drive/Genesis, common SNES, Master System/Game Gear and Nintendo DS headers. ISO/ZIP archive labels are extension-only; no disc or archive data is opened. Classic iNES CHR-ROM tiles can be previewed. No game execution, audio extraction, unpacking or file changes.')
  btn('Read local ROM header',()=>{
   const h=cabinetRead('inspectVisual',[p.id],{error:'Header unavailable'})
   if(!h||h.error){add('p',h?.error||'Could not read the file.');return}

@@ -81,6 +81,7 @@ function eventsMenu(){
  })
  if(typeof appendLifeAgenda==='function')appendLifeAgenda()
  if(area>=8&&typeof appendDistrictSessions==='function')appendDistrictSessions(area)
+ if(typeof guestMeetingsMenu==='function')btn('Visiting game characters',guestMeetingsMenu);
  btn('Ask the group',ask);btn('Extended sessions',programmeMenu);btn('All sessions',archive);btn('Night Gazette',gazette)
 }
 function join(room){

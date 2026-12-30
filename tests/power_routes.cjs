@@ -32,6 +32,7 @@ ck(area===8,'fresh VM startup junction')
 for(let a of [-1,0,1,2,3,4,5,6,8,9,10,11]){travel(a,0);allPoints()}
 for(let n of [0,8,19,65]){
  roms=Array.from({length:n},(_,i)=>['qa-rom-'+i,'Local game '+i])
+ powerRoms=roms.slice() // synthetic legacy/manual active fixture; curated metadata tested separately
  for(let b=0;b<Math.max(1,Math.ceil(n/8));b++){
   powerPage=b;travel(8);allPoints()
   const expected=roms.slice(b*8,b*8+8).map(r=>r[0])
