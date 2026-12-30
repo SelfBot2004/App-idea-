@@ -215,24 +215,6 @@ function locatePowerCabinet(id){
  const p=points.find(q=>q.romId===id)
  if(p)walkTo(p);else note('Socket unavailable. Open the game library.')
 }
-// A short, skippable, in-world cable trip ends at the cabinet's real launch
-// panel. The player must still explicitly choose an Android emulator handoff.
-function enterPowerSocket(id,name){
- refresh()
- if(!getPowerRoms().some(q=>q[0]===id)){note('This socket is no longer featured or accessible.');return library('featured')}
- const linked=profileFor(id),identity=powerIdentity(linked)
- panel('Through the cord')
- const current=token
- add('p','Routing through the indoor power strip to '+name+'.')
- const track=add('div','');track.style.cssText='height:16px;border-radius:10px;background:#0c1029;border:1px solid #686d90;overflow:hidden;margin:16px 0'
- const pulse=add('div','',track);pulse.style.cssText='width:24%;height:100%;border-radius:10px;background:linear-gradient(90deg,#83ffda,#d2b5ff);box-shadow:0 0 16px #83ffda'
- if(typeof pulse.animate==='function')pulse.animate([{transform:'translateX(-24%)'},{transform:'translateX(420%)'}],{duration:850,fill:'forwards',easing:'ease-in-out'})
- let completed=false
- function finish(){
-  if(completed||token!==current||!dlg.open||document.hidden)return
-  completed=true;clearTimeout(active);refresh();if(!powerActive(id)||!profileFor(id)||powerIdentity(profileFor(id))!==identity){cabinetStatus='The cabinet link changed during travel. Select the current game again.';return library('featured')}game(id,name)
- }
- btn('Skip to cabinet',finish).className='go'
- btn('Return to junction',back)
- active=setTimeout(finish,850)
-}
+// The linked socket keeps its existing exact handoff entrypoint; the journey
+// renderer and lifecycle live in the power-junction module.
+function enterPowerSocket(id,name){return powerJourneyDialog(id,name)}

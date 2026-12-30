@@ -66,6 +66,7 @@ function journal(){
  add('p',lifeState.attended+' event visits · '+lifeState.residents.filter(r=>r.points>=30).length+' friends')
  btn('What’s on',eventsMenu)
  if(typeof appendPassportKeepsake==='function')appendPassportKeepsake()
+ if(typeof appendGuestAgendaJournal==='function')appendGuestAgendaJournal()
  const visitor=NightLife.visitor(lifeState,Date.now());if(visitor)add('p',cast[visitor.i]+(visitor.active?' is visiting Flat 07.':' is coming to Flat 07 shortly.'))
  btn('Invite a neighbour',inviteNeighbour)
  btn('Wardrobe',wardrobe);btn('Station map',mapMenu)

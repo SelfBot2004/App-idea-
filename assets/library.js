@@ -152,9 +152,10 @@ function cabinetPanel(title,mode,id=null){
  status.dataset.cabinetStatus='1';cabinetStatus=''
 }
 function library(view=cabinetView){
- refresh();cabinetView=view==='featured'?'featured':view==='all'?'all':cabinetView;
+ refresh();cabinetView=['featured','all','parked','missing'].includes(view)?view:cabinetView;
  const currentView=cabinetView==='auto'?(cabinetProfiles.some(p=>p.source==='folder'&&exactCurated(p))?'featured':'all'):cabinetView
  cabinetPanel('Game vault','vault')
+ if(typeof v07Vault==='function'&&typeof HTMLElement!=='undefined'&&body instanceof HTMLElement)return v07Vault(currentView)
  add('p','Link your own game files. Nightshift hands the selected document to a compatible installed app; game support and saves belong to that app.')
  if(native){btn('＋ Link ROM',()=>cabinetAction('pick')).className='go';if(typeof native.pickFolder==='function')btn('＋ Link ROM folder',()=>cabinetAction('pickFolder'))}
  else add('p','File linking is available in the Android app.')
@@ -228,12 +229,14 @@ function game(id,name){
   }
  }
 
+ const choices=cabinetRead('handlers',[id],null)
  if(p.emulator){
-  const choices=cabinetRead('handlers',[id],[]);const saved=Array.isArray(choices)?choices.find(c=>c.package===p.emulator):null
+  const saved=Array.isArray(choices)?choices.find(c=>c.package===p.emulator):null
   add('small','PREFERRED APP');add('p',saved?saved.label:'Saved app unavailable / not advertised for this file')
   if(saved&&p.readable!==false)btn('Play with '+saved.label,()=>launchCurrentCabinet(p,true)).className='go'
  }
  const open=btn('Open with…',()=>launchCurrentCabinet(p,false));open.className='go';open.disabled=p.readable===false
+ if(typeof appendManualEmulatorOption==='function')appendManualEmulatorOption(p,choices)
  if(native&&typeof native.updateProfile==='function'){
   btn('Edit cabinet profile',()=>cabinetEdit(p))
   btn(p.readable===false?'Relink document to restore access':'Relink document',()=>cabinetAction('relink',[id]))

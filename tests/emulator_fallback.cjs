@@ -1,0 +1,45 @@
+'use strict'
+const assert=require('node:assert/strict')
+const {manualEmulatorOptions,manualEmulatorPlatform,manualInstalledEmulators,manualAdvertisedCount,manualEmulatorIdentity}=require('../assets/emulator_fallback.js')
+const {curatedFileMatch}=require('../assets/curated_catalog.js')
+let checks=0
+const eq=(a,b)=>{assert.deepEqual(a,b);checks++}
+const appList=Object.fromEntries(manualEmulatorOptions.map(a=>[a.package,a.name]))
+Object.assign(appList,{'malicious.emulator':'Snes9x EX+','org.ppsspp.ppssppgold':'PPSSPP Gold','org.ppsspp.ppsspp.bad':'PPSSPP'})
+const list=(p,apps=appList)=>manualInstalledEmulators(p,apps,curatedFileMatch).map(x=>x.package)
+const ra=['com.retroarch.aarch64','com.retroarch','com.retroarch.ra32'],lem='com.swordfish.lemuroid'
+for(const [system,pkg] of [['SNES','com.explusalpha.Snes9xPlus'],['Game Boy','com.explusalpha.GbcEmu'],['Game Boy Color','com.explusalpha.GbcEmu'],['Game Boy Advance','com.explusalpha.GbaEmu'],['Mega Drive / Genesis','com.explusalpha.MdEmu'],['PSP','org.ppsspp.ppsspp']]){
+ eq(list({system}),[pkg,lem,...ra])
+ eq(list({system},{[pkg]:'Already installed'}),[pkg])
+ eq(list({system},{[pkg]:''}),[])
+ eq(list({system},Object.create({[pkg]:'Inherited property'})),[])
+}
+eq(list({system:'Auto / unknown',file:'disk.iso',size:123}),[])
+eq(list({system:'Auto / unknown',file:'Game.zip'}),[])
+eq(list({system:'NES'}),[])
+eq(list({system:'SNES'},['com.explusalpha.Snes9xPlus']),[])
+eq(list({system:'SNES'},null),[])
+eq(list({system:'SNES'},{'org.ppsspp.ppsspp':'Wrong platform'}),[])
+eq(list({system:'SNES'},{'malicious.emulator':'Snes9x EX+'}),[])
+eq(list({system:'PSP'},{'org.ppsspp.ppssppgold':'Paid edition'}),[])
+eq(list({system:'Auto / unknown',grantRevision:'3',header:{grantRevision:'2',family:'Game Boy'}}),[])
+eq(list({system:'Auto / unknown',header:{family:'Game Boy'}}),[])
+eq(list({system:'Auto / unknown',grantRevision:'3',header:{grantRevision:'3',family:'Game Boy'}}),['com.explusalpha.GbcEmu',lem,...ra])
+const exactDisk={system:'Auto / unknown',file:'Grand Theft Auto - Chinatown Wars (Europe) (En,Fr,De,Es,It).iso',size:904232960}
+eq(manualEmulatorPlatform(exactDisk,curatedFileMatch),{system:'PSP',source:'exact local catalogue metadata'})
+eq(list(exactDisk),['org.ppsspp.ppsspp',lem,...ra])
+eq(list({...exactDisk,size:null}),[])
+eq(list({...exactDisk,size:904232959}),[])
+eq(list({...exactDisk,file:'different.iso'}),[])
+eq(list({...exactDisk,system:'SNES'}),['com.explusalpha.Snes9xPlus',lem,...ra])
+eq(manualAdvertisedCount(null),null)
+eq(manualAdvertisedCount({}),null)
+eq(manualAdvertisedCount([]),0)
+eq(manualAdvertisedCount([{package:'a.app'},{package:'a.app'},{package:'b.app'},{package:'uk.nightshift.arcade'},null,{}]),2)
+const p={id:'mock',file:'dummy.sfc',system:'SNES',size:123,grantRevision:'1',source:'folder'}
+const id=manualEmulatorIdentity(p)
+eq(manualEmulatorIdentity({...p,title:'Display name'}),id)
+for(const change of [{id:'replacement'},{file:'other.sfc'},{system:'PSP'},{size:456},{grantRevision:'2'},{source:'document'}])eq(manualEmulatorIdentity({...p,...change})===id,false)
+eq(Object.isFrozen(manualEmulatorOptions),true)
+eq(manualEmulatorOptions.every(x=>Object.isFrozen(x)&&Object.isFrozen(x.systems)),true)
+console.log('NIGHTSHIFT_EMULATOR_FALLBACK_PASS',checks,'allowlisted installed package suggestions, no unknown ISO guess, stale identity and handler status')

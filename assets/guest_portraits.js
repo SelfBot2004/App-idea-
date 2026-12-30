@@ -11,9 +11,10 @@ function guestSpriteBinding(p,r){
  let speaker=null
  if(hit.group.id==='mario'&&hit.file.name==='Super Mario Land (World) (Rev 1).gb'&&label==='Mario · Super Mario Land (World) (Rev 1)'&&(r.palette===undefined||r.palette==='DMG-E4'))speaker='Mario'
  if(hit.group.id==='pokemon'&&hit.file.name==='Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb'&&label==='Pikachu · Pokémon Yellow'&&r.palette==='DMG-D0')speaker='Pikachu'
+ if(hit.group.id==='sonic'&&hit.file.name==='Sonic The Hedgehog (USA, Europe).md'&&label==='Sonic · Sonic the Hedgehog'&&r.palette==='MD-RGB3')speaker='Sonic'
  if(!speaker)return null
  try{verifiedSpritePixels(r)}catch{return null}
- return {v:1,id:p.id,revision:rev,file:hit.file.name,speaker,label,palette:r.palette||'DMG-E4',pixels:r.pixels,width:r.width,height:r.height}
+ return {v:1,id:p.id,revision:rev,file:hit.file.name,speaker,label,palette:r.palette||'DMG-E4',rgb:r.palette==='MD-RGB3'?r.rgb:undefined,pixels:r.pixels,width:r.width,height:r.height}
 }
 function guestSpriteKey(id,speaker){return 'guest-portrait-v1:'+encodeURIComponent(id)+':'+encodeURIComponent(speaker)}
 function guestSpriteRecordMatches(p,speaker,record){
@@ -48,7 +49,7 @@ function guestPortrait(profileId,speaker,parentNode){
    try{
     const image=verifiedSpritePixels(r),canvas=document.createElement('canvas')
     canvas.width=r.width;canvas.height=r.height;canvas.setAttribute('aria-label',speaker+' verified local ROM portrait')
-    canvas.style.cssText='display:block;width:80px;height:80px;image-rendering:pixelated;position:static;margin:4px auto'
+    canvas.style.cssText='display:block;width:min('+Math.round(80*r.width/r.height)+'px,100%);height:auto;image-rendering:pixelated;position:static;margin:4px auto'
     const ctx=canvas.getContext('2d'),frame=ctx.createImageData(r.width,r.height)
     frame.data.set(image);ctx.putImageData(frame,0,0);parentNode.appendChild(canvas)
    }catch{}

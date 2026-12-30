@@ -41,7 +41,7 @@ function meeting(){
 }
 function stop(){
  stage=null;lastRadio=null
- token++;clearTimeout(active);if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
+ token++;clearTimeout(active);if(typeof guestAudioStop==='function')guestAudioStop();if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
 }
 function back(){if(dlg.open){if(typeof cabinetResetMedia==='function')cabinetResetMedia();if(body.dataset)delete body.dataset.cabinetPanel;stop();dlg.close();body.replaceChildren()}else if(target||paths.length)halt();else if(journey)arrive();else if(area>=0)leaveArea()}
 dlg.oncancel=e=>{e.preventDefault();back()}
@@ -82,6 +82,7 @@ function eventsMenu(){
  if(typeof appendLifeAgenda==='function')appendLifeAgenda()
  if(area>=8&&typeof appendDistrictSessions==='function')appendDistrictSessions(area)
  if(typeof guestMeetingsMenu==='function')btn('Visiting game characters',guestMeetingsMenu);
+ if(typeof guestAgendaMenu==='function')btn('Guest timetable',()=>guestAgendaMenu());
  btn('Ask the group',ask);btn('Extended sessions',programmeMenu);btn('All sessions',archive);btn('Night Gazette',gazette)
 }
 function join(room){

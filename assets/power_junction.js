@@ -649,3 +649,148 @@ function powerCuratedMachine(x,z,t){
  for(let s of [1,2,3])block(x+sign*dx,2.95+s*.20,z-.11,.31,.066,.28,c);
  light(x,1.54,z+.69,.62,c,.12);
 }
+
+// Local, original cable-rail journey. The world camera stays where the player
+// boarded; the inset is a short animated trip through the extension assembly,
+// not a second game, emulator, map, background job or change to station progress.
+let powerJourneyRun=null;
+function powerJourneyOctagon(ctx,x,y,rx,ry,colour,stroke=null,width=1){
+ const ix=rx*.65,iy=ry*.67;
+ ctx.beginPath();ctx.moveTo(x-ix,y-ry);ctx.lineTo(x+ix,y-ry);
+ ctx.lineTo(x+rx,y-iy);ctx.lineTo(x+rx,y+iy);ctx.lineTo(x+ix,y+ry);
+ ctx.lineTo(x-ix,y+ry);ctx.lineTo(x-rx,y+iy);ctx.lineTo(x-rx,y-iy);ctx.closePath();
+ if(colour){ctx.fillStyle=colour;ctx.fill()}
+ if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}
+}
+function powerJourneyPolygon(ctx,points,colour){
+ ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);
+ ctx.closePath();ctx.fillStyle=colour;ctx.fill()
+}
+function powerJourneyText(ctx,text,x,y,size,colour,width){
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='750 '+size+'px system-ui,sans-serif';
+ ctx.fillStyle=colour;ctx.fillText(text,x,y,width)
+}
+function powerJourneyFrame(canvas,trip,progress){
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ const w=canvas.width,h=canvas.height,p=limit(progress,0,1),col=trip.colour;
+ const sx=trip.slot-3.5,drift=Math.sin(pi*p)*sx*3.5,vx=w*.5+drift,vy=h*.44;
+ const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#1c2a41');bg.addColorStop(.6,'#10192c');bg.addColorStop(1,'#0b1324');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ // Recessed central rails, integrated with a compact octagonal cable tunnel.
+ powerJourneyPolygon(ctx,[[0,h],[w,h],[vx+21,vy-1],[vx-21,vy-1]],'#17283c');
+ for(const side of [-1,1]){
+  const x=w*.5+side*w*.39;
+  powerJourneyPolygon(ctx,[[x-6,h],[x+6,h],[vx+side*15+1,vy],[vx+side*15-1,vy]],'#6b8092');
+  powerJourneyPolygon(ctx,[[x-1,h],[x+2,h],[vx+side*15+.4,vy],[vx+side*15-.4,vy]],col);
+ }
+ // Moving tunnel ring sections. Six authored shapes, reused 30 times/second.
+ // They pass the cart at a fixed rate, giving apparent physical travel.
+ const offset=(p*5.8)%1;
+ for(let i=8;i>=0;i--){
+  const depth=i+1.15-offset,scale=1.18/depth,rx=w*.55*scale,ry=h*.56*scale;
+  if(rx>w*1.5)continue;
+  powerJourneyOctagon(ctx,vx,vy,rx,ry,null,'#253b50',Math.max(.8,4*scale));
+  powerJourneyOctagon(ctx,vx,vy,rx*.96,ry*.95,null,'#647184',Math.max(.5,1.5*scale));
+  for(const side of [-1,1]){
+   ctx.fillStyle=col;ctx.fillRect(vx+side*rx*.69-2*scale,vy-ry*.76,4*scale,3*scale);
+   ctx.fillStyle='#d9d1c0';ctx.fillRect(vx+side*rx*.88-2*scale,vy+ry*.44,4*scale,2*scale);
+  }
+ }
+ // Destination hatch grows as the shuttle approaches. The actual selected
+ // port number and palette are derived from the current linked cabinet index.
+ const dockScale=.18+.68*Math.pow(p,2.3),dx=vx,dy=vy-2;
+ const rx=116*dockScale,ry=61*dockScale;
+ powerJourneyOctagon(ctx,dx,dy,rx,ry,'#27364a',col,Math.max(1,3.6*dockScale));
+ powerJourneyOctagon(ctx,dx,dy+2*dockScale,rx*.84,ry*.72,'#101c31','#9aafa9',Math.max(.6,1.4*dockScale));
+ ctx.fillStyle=col;ctx.fillRect(dx-rx*.66,dy+ry*.42,rx*1.32,Math.max(1,2*dockScale));
+ powerJourneyText(ctx,trip.portText,dx,dy-ry*.16,Math.max(8,16*dockScale),'#f9efdc',rx*1.56);
+ // Compact blocky transport carriage, an original local-world vehicle.
+ const cx=w*.5+Math.sin(p*12)*2,cy=h*.88+Math.sin(p*19)*1.8;
+ powerJourneyPolygon(ctx,[[cx-64,cy+15],[cx+64,cy+15],[cx+42,cy-21],[cx-42,cy-21]],'#07101d');
+ powerJourneyPolygon(ctx,[[cx-53,cy+9],[cx+53,cy+9],[cx+37,cy-23],[cx-37,cy-23]],'#53657a');
+ powerJourneyPolygon(ctx,[[cx-45,cy-2],[cx+45,cy-2],[cx+32,cy-29],[cx-32,cy-29]],'#24364d');
+ ctx.fillStyle=col;ctx.fillRect(cx-47,cy+5,94,4);
+ ctx.fillStyle='#0d1627';ctx.fillRect(cx-27,cy-22,54,16);
+ // Original player-like passenger silhouette and two window highlights.
+ const passenger=trip.coat;
+ ctx.fillStyle=passenger;ctx.fillRect(cx-8,cy-25,16,10);ctx.fillRect(cx-10,cy-15,20,8);
+ ctx.fillStyle='#20273e';ctx.fillRect(cx-6,cy-22,12,4);
+ ctx.fillStyle=col;ctx.fillRect(cx-39,cy-11,7,5);ctx.fillRect(cx+32,cy-11,7,5);
+ // In-world destination card, persistent while the surrounding geometry moves.
+ ctx.fillStyle='#10192eea';ctx.fillRect(7,7,w-14,29);
+ ctx.fillStyle=col;ctx.fillRect(7,7,4,29);
+ powerJourneyText(ctx,trip.portText+'  •  '+trip.label,w*.5,21.5,13,'#f9efdf',w-32);
+ if(p<.29){
+  // Departure station label recedes naturally from view.
+  const s=1-p/.4,sw=110*s,sh=17*s;
+  ctx.fillStyle='#10192f';ctx.fillRect(17*s,h*.40,sw,sh);
+  powerJourneyText(ctx,'JUNCTION',17*s+sw/2,h*.4+sh/2,Math.max(7,11*s),'#91ffdb',sw-5)
+ }else if(p>.74){
+  ctx.fillStyle='#0e1d30';ctx.fillRect(w-80,h*.4,73,17);
+  powerJourneyText(ctx,'DOCK',w-43.5,h*.4+8.5,10,col,65)
+ }
+}
+function powerJourneyDialog(id,name){
+ refresh();
+ const entries=getPowerRoms(),index=entries.findIndex(q=>q[0]===id),profile=profileFor(id);
+ if(index<0||!profile||profile.readable===false){
+  note('This socket is no longer featured or accessible.');return library('featured')
+ }
+ const entry=entries[index],identity=powerIdentity(profile),slot=index%8;
+ const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ panel('Through the cord');cabinetMode='travel';cabinetId=id;body.dataset.cabinetPanel='travel';
+ const current=token,trip={id,identity,index,slot,label:entry[1],portText:'PORT '+String(index+1).padStart(2,'0'),
+  colour:powerLinkedColour(entry,slot),coat:coats[save.coat]||coats[0],progress:0,last:null,
+  elapsed:0,duration:reduced?2400:3600,reduced,token:current};
+ powerJourneyRun=trip;
+ const heading=add('div','');heading.style.cssText='display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:2px 0 8px;min-width:0';
+ const destination=add('div','',heading);destination.style.cssText='min-width:0;overflow-wrap:anywhere';
+ const port=add('small',trip.portText+' · BANK '+(Math.floor(index/8)+1),destination);port.style.cssText='display:block;color:'+trip.colour+';font-variant-numeric:tabular-nums';
+ const title=add('strong',trip.label,destination);title.style.cssText='display:block;font-size:clamp(15px,2.6vw,19px);line-height:1.3';
+ const mode=add('span','LOCAL CABINET',heading);mode.style.cssText='color:#b6c9d8;font-size:10px;letter-spacing:.08em;text-align:right;flex-shrink:0';
+ const canvas=add('canvas','');canvas.id='power-trip-canvas';canvas.width=480;canvas.height=168;
+ canvas.setAttribute('aria-label','Original cable shuttle travelling to '+trip.portText);
+ canvas.style.cssText='width:100%;height:auto;max-height:min(36vh,156px);object-fit:contain;background:#10172b;border:1px solid #667a90;border-radius:10px;image-rendering:auto;margin:0 auto 7px';
+ const captions=add('div','');captions.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0;color:#c8d6e7;font-weight:650;font-size:12px';
+ const phase=add('span',reduced?'Departure · reduced motion':'Departure from junction',captions);phase.id='power-trip-phase';phase.setAttribute('role','status');
+ const percent=add('span','0%',captions);percent.id='power-trip-percent';percent.style.fontVariantNumeric='tabular-nums';
+ const progress=add('progress','');progress.id='power-trip-progress';progress.max=100;progress.value=0;
+ progress.setAttribute('aria-label','Cable journey progress');
+ progress.style.cssText='display:block;width:100%;height:9px;accent-color:'+trip.colour+';margin:0 0 9px';
+ const actions=add('div','');actions.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-items:stretch';
+ const actionStyle='flex:1 1 130px;min-width:0;min-height:44px;margin:0';
+ let completed=false,lastDraw=-100,lastStep=-1,lastPhase=-1;
+ function valid(){return !completed&&token===current&&dlg.open&&powerJourneyRun===trip}
+ function finish(){
+  if(!valid()||document.hidden)return;
+  completed=true;powerJourneyRun=null;refresh();
+  const linked=profileFor(id),position=getPowerRoms().findIndex(q=>q[0]===id);
+  // Identity and active bank location must still match the departure choice.
+  // An updated display title is harmless; a replacement file/grant is not.
+  if(position!==index||!powerActive(id)||!linked||linked.readable===false||powerIdentity(linked)!==identity){
+   cabinetStatus='The cabinet link changed during travel. Select the current game again.';return library('featured')
+  }
+  game(id,getPowerRoms()[position][1])
+ }
+ const skip=add('button','Skip to cabinet',actions);skip.className='go';skip.style.cssText=actionStyle;skip.onclick=finish;
+ const cancel=add('button','Return to junction',actions);cancel.style.cssText=actionStyle;cancel.onclick=back;
+ powerJourneyFrame(canvas,trip,reduced ? .50 : 0);
+ function frame(ms){
+  if(!valid()){if(powerJourneyRun===trip)powerJourneyRun=null;return}
+  if(document.hidden){trip.last=null;requestAnimationFrame(frame);return}
+  if(trip.last!==null)trip.elapsed+=Math.min(200,Math.max(0,ms-trip.last));
+  trip.last=ms;trip.progress=limit(trip.elapsed/trip.duration,0,1);
+  const step=Math.floor(trip.progress*20),part=trip.progress<.25?0:trip.progress<.80?1:2;
+  if(part!==lastPhase){
+   lastPhase=part;phase.textContent=['Departure from junction','Through the cable rail','Approaching '+trip.portText][part]+(reduced?' · reduced motion':'');
+  }
+  if(step!==lastStep){lastStep=step;progress.value=Math.round(trip.progress*100);percent.textContent=Math.round(trip.progress*100)+'%'}
+  if(!reduced&&(ms-lastDraw>=33||trip.progress>=1)){lastDraw=ms;powerJourneyFrame(canvas,trip,trip.progress)}
+  if(trip.progress>=1){finish();return}
+  requestAnimationFrame(frame)
+ }
+ requestAnimationFrame(frame);
+}
+// A hidden page never catches up or opens a cabinet in the background. The
+// next visible frame continues from the same travelled distance.
+document.addEventListener?.('visibilitychange',()=>{if(powerJourneyRun)powerJourneyRun.last=null});

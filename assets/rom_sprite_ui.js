@@ -8,23 +8,26 @@ function verifiedSpriteRevision(p){
  return null
 }
 function verifiedSpritePixels(r){
- if(!r||r.error||r.width!==16||r.height!==16||typeof r.pixels!=='string'||r.pixels.length!==344||
-    typeof r.label!=='string'||!r.label||r.label.length>150)throw Error('Unsupported sprite response.')
- const raw=atob(r.pixels),rgba=new Uint8ClampedArray(16*16*4)
- if(raw.length!==256)throw Error('Invalid local sprite size.')
- const palette=r.palette===undefined||r.palette==='DMG-E4'?[0,153,85,0]:r.palette==='DMG-D0'?[0,255,153,0]:null
- if(!palette)throw Error('Unsupported verified object palette.')
- for(let i=0;i<256;i++){
+ if(!r||r.error||typeof r.label!=='string'||!r.label||r.label.length>150||typeof r.pixels!=='string')throw Error('Unsupported sprite response.')
+ const md=r.palette==='MD-RGB3'
+ const width=md?32:16,height=md?40:16,count=width*height
+ if(r.width!==width||r.height!==height||r.pixels.length!==4*Math.ceil(count/3))throw Error('Invalid local sprite size.')
+ if(md&&(r.label!=='Sonic · Sonic the Hedgehog'||typeof r.rgb!=='string'||r.rgb.length!==64))throw Error('Invalid Genesis palette response.')
+ const raw=atob(r.pixels),rgba=new Uint8ClampedArray(count*4)
+ if(raw.length!==count)throw Error('Invalid local sprite size.')
+ const palette=md?atob(r.rgb):r.palette===undefined||r.palette==='DMG-E4'?[0,153,85,0]:r.palette==='DMG-D0'?[0,255,153,0]:null
+ if(!palette||(md&&palette.length!==48))throw Error('Unsupported verified object palette.')
+ for(let i=0;i<count;i++){
   const k=raw.charCodeAt(i)
-  if(k>3)throw Error('Invalid local sprite index.')
-  const c=palette[k]
-  rgba.set([c,c,c,k===0?0:255],4*i)
+  if(k>(md?15:3))throw Error('Invalid local sprite index.')
+  if(md)rgba.set([palette.charCodeAt(k*3),palette.charCodeAt(k*3+1),palette.charCodeAt(k*3+2),k===0?0:255],4*i)
+  else {const c=palette[k];rgba.set([c,c,c,k===0?0:255],4*i)}
  }
  return rgba
 }
 function hasVerifiedSpriteCandidate(p){
  const h=typeof curatedFileMatch==='function'?curatedFileMatch(p):null
- return !!h&&p.size===h.file.size&&['Super Mario Land (World) (Rev 1).gb','Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb'].includes(h.file.name)
+ return !!h&&p.size===h.file.size&&['Super Mario Land (World) (Rev 1).gb','Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb','Sonic The Hedgehog (USA, Europe).md'].includes(h.file.name)
 }
 function cabinetVerifiedSprite(p){
  const id=p?.id
@@ -47,12 +50,12 @@ function cabinetVerifiedSprite(p){
   read.disabled=true
   status.textContent=r.label
   const canvas=add('canvas','')
-  canvas.width=16;canvas.height=16
+  canvas.width=r.width;canvas.height=r.height
   canvas.setAttribute('aria-label',r.label+' — exact local sprite')
   canvas.style.cssText='width:min(160px,100%);height:auto;position:static;image-rendering:pixelated;background:repeating-conic-gradient(#30334a 0% 25%,#50536a 0% 50%) 0 0 / 16px 16px'
-  const ctx=canvas.getContext('2d'),frame=ctx.createImageData(16,16)
+  const ctx=canvas.getContext('2d'),frame=ctx.createImageData(r.width,r.height)
   frame.data.set(rgba);ctx.putImageData(frame,0,0)
-  add('p','Verified monochrome Game Boy object palette; index zero is transparent. You choose whether to assign this sprite.')
+  add('p',(r.palette==='MD-RGB3'?'Verified original Mega Drive / Genesis palette.':'Verified monochrome Game Boy object palette.')+' Index zero is transparent. You choose whether to assign this sprite.')
   const binding=typeof guestSpriteBinding==='function'?guestSpriteBinding(p,r):null
   if(binding&&typeof saveGuestSprite==='function'){
    const use=btn('Use '+binding.speaker+' in guest meetings',()=>{

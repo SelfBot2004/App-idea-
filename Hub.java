@@ -722,6 +722,7 @@ public class Hub extends Activity {
    }
    if(sprite==null){put(result,"error","No exact verified sprite recipe for this cartridge revision.");return result.toString();}
    put(result,"width",sprite.width);put(result,"height",sprite.height);put(result,"label",sprite.label);put(result,"palette",sprite.palette);
+   if(sprite.rgb!=null)put(result,"rgb",android.util.Base64.encodeToString(sprite.rgb,android.util.Base64.NO_WRAP));
    put(result,"pixels",android.util.Base64.encodeToString(sprite.pixels,android.util.Base64.NO_WRAP));
   }catch(IOException|RuntimeException e){put(result,"error","Unable to verify the local document. Relink or try again.");}
   return result.toString();

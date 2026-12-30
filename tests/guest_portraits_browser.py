@@ -9,9 +9,9 @@ with sync_playwright() as p:
  errors=[];network=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('request',lambda e:network.append(e.url) if e.url.startswith(('http:','https:','ws:','wss:')) else None)
- page.add_init_script('''window.fixture=[{id:"mario-land",file:"Super Mario Land (World) (Rev 1).gb",title:"Super Mario Land (World) (Rev 1).gb",size:65536,readable:true,source:"folder",system:"Game Boy",grantRevision:"1"},{id:"yellow",file:"Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb",title:"Pokémon Yellow",size:1048576,readable:true,source:"folder",system:"Game Boy",grantRevision:"1"}];window.requests=[];window.Station={
+ page.add_init_script('''window.fixture=[{id:"mario-land",file:"Super Mario Land (World) (Rev 1).gb",title:"Super Mario Land (World) (Rev 1).gb",size:65536,readable:true,source:"folder",system:"Game Boy",grantRevision:"1"},{id:"yellow",file:"Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb",title:"Pokémon Yellow",size:1048576,readable:true,source:"folder",system:"Game Boy",grantRevision:"1"},{id:"sonic1",file:"Sonic The Hedgehog (USA, Europe).md",title:"Sonic the Hedgehog",size:524288,readable:true,source:"folder",system:"Mega Drive / Genesis",grantRevision:"1"}];window.requests=[];window.Station={
  profiles:()=>JSON.stringify(fixture),titles:()=>JSON.stringify({}),apps:()=>JSON.stringify({}),handlers:()=>JSON.stringify([]),updateProfile:()=>true,playChecked:(id,rev)=>requests.push([id,rev]),
- previewVerifiedSprite:id=>JSON.stringify({width:16,height:16,label:id==="yellow"?"Pikachu · Pokémon Yellow":"Mario · Super Mario Land (World) (Rev 1)",palette:id==="yellow"?"DMG-D0":"DMG-E4",pixels:btoa(Array.from({length:256},(_,i)=>String.fromCharCode(i%4)).join("")),grantRevision:fixture.find(p=>p.id===id).grantRevision})}''')
+ previewVerifiedSprite:id=>JSON.stringify(id==="sonic1"?{width:32,height:40,label:"Sonic · Sonic the Hedgehog",palette:"MD-RGB3",pixels:btoa(Array.from({length:1280},(_,i)=>String.fromCharCode(i%16)).join("")),rgb:btoa(Array.from({length:48},(_,i)=>String.fromCharCode(i)).join("")),grantRevision:fixture.find(p=>p.id===id).grantRevision}:{width:16,height:16,label:id==="yellow"?"Pikachu · Pokémon Yellow":"Mario · Super Mario Land (World) (Rev 1)",palette:id==="yellow"?"DMG-D0":"DMG-E4",pixels:btoa(Array.from({length:256},(_,i)=>String.fromCharCode(i%4)).join("")),grantRevision:fixture.find(p=>p.id===id).grantRevision})}''')
  page.goto(Path('assets/index.html').resolve().as_uri())
  page.wait_for_function('!!fixedScene && !!gl && !!db')
  page.evaluate('game("mario-land","Mario")')
@@ -60,6 +60,26 @@ with sync_playwright() as p:
  page.get_by_role('button',name='Previous caption').tap();pikachu.wait_for()
  page.evaluate('fixture.find(p=>p.id==="yellow").grantRevision="2";guestStartStory("pokemon-notebook","manual","yellow")')
  page.wait_for_timeout(200);assert pikachu.count()==0
+ # Original Sonic 1 local 4bpp color portrait, synthetic pixels and palette only.
+ page.evaluate('game("sonic1","Sonic the Hedgehog")')
+ page.get_by_role('button',name='Verified local game sprite').tap()
+ page.get_by_role('button',name='Verify and preview local sprite').tap()
+ page.get_by_role('button',name='Use Sonic in guest meetings').tap()
+ page.get_by_text('Sonic portrait saved for this linked ROM revision.').wait_for()
+ page.get_by_role('button',name='Back to cabinet').tap()
+ page.get_by_role('button',name='Guest conversations').tap()
+ page.get_by_role('button',name='The slowest minute in the station',exact=False).tap()
+ page.get_by_role('button',name='Read manually').tap()
+ sonic=page.get_by_label('Sonic verified local ROM portrait')
+ sonic.wait_for()
+ assert sonic.evaluate('(c)=>c.width===32&&c.height===40')
+ assert page.evaluate('Array.from(document.querySelector("#guest-portrait canvas").getContext("2d").getImageData(0,0,4,1).data)')==[0,0,0,0,3,4,5,255,6,7,8,255,9,10,11,255]
+ assert pikachu.count()==0
+ page.get_by_role('button',name='Next caption →').tap()
+ assert sonic.count()==0
+ page.get_by_role('button',name='Previous caption').tap();sonic.wait_for()
+ page.evaluate('fixture.find(p=>p.id==="sonic1").grantRevision="2";guestStartStory("sonic-minute","manual","sonic1")')
+ page.wait_for_timeout(200);assert sonic.count()==0
  assert not errors,errors;assert not network,network
  browser.close()
  print('GUEST_PORTRAITS_WEBGL_PASS: explicit local verified assignment, correct speaker, persistence, replaced revision hidden, no stale launch, no network')

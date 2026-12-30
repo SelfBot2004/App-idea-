@@ -169,6 +169,7 @@ function powerLounge(){
  btn('Five-question pub quiz',powerQuiz);
  btn('Domino table chain',powerDomino);
  if(typeof guestMeetingsMenu==='function')btn('Meet visiting game characters',guestMeetingsMenu);
+ if(typeof guestAgendaMenu==='function')btn('Guest timetable',()=>guestAgendaMenu());
  if(typeof appendDistrictSessions==='function')appendDistrictSessions(9);
 }
 function powerDarts(){

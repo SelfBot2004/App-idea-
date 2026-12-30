@@ -132,7 +132,7 @@ function v06CabinetPolish(){
  const direct=Array.from(body.children),buttons=direct.filter(n=>n.tagName==='BUTTON')
  const title=direct.find(n=>n.tagName==='H2')
  if(!title)return
- const launches=buttons.filter(b=>b.textContent==='Open with…'||b.textContent.startsWith('Play with ')||b.textContent==='Relink document to restore access')
+ const launches=buttons.filter(b=>b.textContent==='Open with…'||b.textContent.startsWith('Play with ')||b.textContent==='Relink document to restore access'||b.hasAttribute('data-manual-emulator-option'))
  const controls=buttons.filter(b=>!launches.includes(b))
  const launch=v06Group('v06-action-grid v06-launch-actions',launches)
  let launchBox=null
@@ -140,16 +140,22 @@ function v06CabinetPolish(){
   const relink=launches.find(b=>b.textContent==='Relink document to restore access')
   const alternate=launches.find(b=>b.textContent==='Open with…')
   const hasPreferred=launches.some(b=>b.textContent.startsWith('Play with '))
+  const manual=launches.find(b=>b.hasAttribute('data-manual-emulator-option'))
+  const manualPrimary=manual?.classList.contains('go')
   if(relink){relink.classList.add('go');launch.prepend(relink)}
-  if(alternate&&(hasPreferred||relink))alternate.classList.add('v06-secondary-launch')
+  if(manualPrimary&&!relink)launch.prepend(manual)
+  if(alternate&&(hasPreferred||relink||manualPrimary))alternate.classList.add('v06-secondary-launch')
   const label=v06Element('h3','v06-subheading',relink?'Restore local access':'Play linked game')
-  launchBox=v06Element('div','v06-cabinet-launch');launchBox.append(label,launch)
+  launchBox=v06Element('div','v06-cabinet-launch');launchBox.append(label)
+  const routeStatus=direct.find(n=>n.hasAttribute('data-direct-file-status'))
+  if(routeStatus)launchBox.append(routeStatus)
+  launchBox.append(launch)
   const status=body.querySelector('[data-cabinet-status]')
   ;(status||title).after(launchBox)
  }
  const info=direct.filter(n=>n.tagName==='P'||(n.tagName==='SMALL'&&n!==direct[0]))
  // Status messages remain in their live region and never move into decorative metadata.
- const meta=info.filter(n=>!n.hasAttribute('data-cabinet-status'))
+ const meta=info.filter(n=>!n.hasAttribute('data-cabinet-status')&&!n.hasAttribute('data-direct-file-status'))
  const grid=v06Group('v06-cabinet-information',meta)
  if(grid){
   for(const n of meta){

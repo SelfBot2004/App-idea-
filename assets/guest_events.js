@@ -356,6 +356,7 @@ function guestMeetingsMenu(preferredId=null){
  panel('Guest meetings')
  add('p','Original fictional fan-written conversations with visitors from your active curated local cabinets. No bundled official recordings or game images; an explicitly verified local sprite may appear. No emulator results. Nothing happens inside the games.')
  const matches=guestActiveCabinets(),scenes=guestAvailableScenes(preferredId)
+ if(typeof guestAudioManager==='function')btn('Manage saved guest audio',guestAudioManager)
  if(preferredId&&!matches.some(c=>c.profile.id===preferredId)){add('p','That cabinet is not currently linked, readable and active.');btn('All guest meetings',()=>guestMeetingsMenu());btn('Game vault',library);return}
  if(!scenes.length){add('p','No suitable active curated cabinet yet. Link and activate a matching game from your own local files.');btn('Game vault',library);return}
  add('p',scenes.length+' available conversations · '+new Set(matches.map(c=>c.row.id)).size+' active guest groups')
@@ -398,6 +399,7 @@ function guestStartStory(id,mode='manual',preferredId=null){
  if(!['manual','auto'].includes(mode)||!admitted)return guestMeetingsMenu(preferredId)
  const frozen=guestFreezeCabinets(admitted)
  let branch=null,index=0,viewToken=-1,state=mode
+ const audioSettings={mode:'manual',open:false}
  const session={
   hide(){if(valid()&&state==='auto'){state='paused';draw()}},
   id:scene.id,
@@ -439,6 +441,7 @@ function guestStartStory(id,mode='manual',preferredId=null){
    if(state!=='manual')btn('Switch to manual',()=>setMode('manual'))
   }
   btn('Leave meeting',()=>guestMeetingsMenu(preferredId))
+  if(typeof guestAudioControls==='function')guestAudioControls({scene,branch,index,item,frozen,settings:audioSettings,auto:state==='auto',valid,checkLink(cancelOnStale=true){if(!valid())return false;guestRefreshRoster();if(!guestFrozenCabinets(frozen)){if(cancelOnStale)cancelled();return false}return true}})
   if(typeof v06GuestPolishPlayer==='function')v06GuestPolishPlayer(viewFocus)
   if(state==='auto'&&!document.hidden)active=setTimeout(()=>{if(valid()&&state==='auto'&&!document.hidden)advance(1)},guestPace[scene.pace])
  }
