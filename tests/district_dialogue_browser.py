@@ -1,5 +1,7 @@
 """Actual Chromium player/recording/playlist QA. Physical Android not tested."""
 import os
+import re
+from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 EXE=os.environ.get('CHROME_BINARY','/usr/bin/google-chrome')
@@ -35,11 +37,35 @@ with sync_playwright() as p:
  assert page.evaluate('(()=>{for(let i=12;i<16;i++){let a=Array.from({length:12},(_,n)=>districtResidentLine(i,n+2));if(new Set(a).size!==12||a.some(x=>!x))return false;if(districtResidentLine(i,9,{missedMinutes:1440})===districtResidentLine(i,9))return false};return true})()')
  page.evaluate("programmeDetails('picturebulletin')")
  assert '8:00' in page.locator('section').inner_text()
- page.clock.install()
+ # Stop fake time between API calls; the CI-pinned Playwright clock otherwise
+ # loses scheduled transitions when fast-forward coalesces due timers.
+ installed=datetime(2030,1,1,12,0,tzinfo=timezone.utc)
+ page.clock.install(time=installed)
+ page.clock.pause_at(installed+timedelta(seconds=60))
  page.get_by_role('button',name='Play automatically').tap()
- for _ in range(60):page.clock.fast_forward(8001)
+ lines=page.evaluate("programmePlan('picturebulletin').lines.map(q=>({pace:q.pace,text:scripts[q.key][q.i].slice(1),key:q.key,i:q.i,speaker:parseInt(scripts[q.key][q.i][0],36)}))")
+ assert len(lines)==60 and all(item['pace']==8000 for item in lines)
+ def assert_caption(index):
+  progress=page.locator('section p').filter(has_text=re.compile(r'Caption [0-9]+/[0-9]+'))
+  assert progress.count()==1,('caption count',index,progress.count())
+  assert re.search(rf'Caption {index+1}/{len(lines)}\b',progress.inner_text()),('caption index',index,progress.inner_text())
+  assert page.locator('#speech').text_content()==lines[index]['text'],('caption content',index,lines[index]['key'],lines[index]['i'])
+  assert page.evaluate('stage[1]')==lines[index]['speaker']
+  assert 'AUTO' in page.locator('#programme-status').inner_text()
+ # Check exact scheduled caption before its due time and after the single
+ # bounded 1ms advance. No retries or additional iterations.
+ assert_caption(0)
+ for i,item in enumerate(lines):
+  now=page.evaluate('Date.now()')
+  page.clock.fast_forward(item['pace']-1)
+  assert page.evaluate('Date.now()')==now+item['pace']-1
+  assert_caption(i)
+  page.clock.fast_forward(1)
+  assert page.evaluate('Date.now()')==now+item['pace']
+  if i+1<len(lines):assert_caption(i+1)
+ print('Exact paused-clock district captions:',len(lines))
  assert 'Programme ended' in page.locator('section h2').inner_text()
- page.clock.fast_forward(60000);assert page.evaluate('playing===null&&currentProgramme===null')
+ page.clock.fast_forward(60000);assert 'Programme ended' in page.locator('section h2').inner_text();assert page.evaluate('playing===null&&currentProgramme===null')
  assert not errors,errors
  print('NIGHTSHIFT_DISTRICT_DIALOGUE_PASS 20 scenes / 240 authored lines, 4 district archives, 48 real rendered captions, all new speaker identities, local clip IDs, 4 resident banks, 3 bounded programmes, finite 60-caption newsreel auto test')
  browser.close()
