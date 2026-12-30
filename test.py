@@ -1,8 +1,10 @@
 from pathlib import Path
+import os
+Path("out").mkdir(exist_ok=True)
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/google-chrome',
+    browser=p.chromium.launch(executable_path=os.environ.get('CHROME_BINARY','/usr/bin/google-chrome'),
         args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
     page=browser.new_page(viewport={'width':920,'height':414},has_touch=True)
     page.set_default_timeout(9000)

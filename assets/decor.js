@@ -156,3 +156,104 @@ function shimmer(){
  }
 }
 
+
+// Venue-specific rear architecture, fitted to the existing wall / counter envelopes.
+// No new obstacle enters any route. Decorative typography is original; real interaction
+// names stay in the existing point layer.
+function rearBand(x,y,w,col){
+ rect(x,y,-5.43,w,.075,navy);rect(x,y+.078,-5.42,w,.027,col)
+}
+function framePanel(x,y,w,h,fill,edge=brass){
+ block(x,y,-5.37,w,h,.14,navy)
+ rect(x,y+.07,-5.286,w-.14,h-.14,fill)
+ rect(x,y+.04,-5.276,w-.09,.035,edge)
+ rect(x,y+h-.075,-5.276,w-.09,.035,edge)
+ for(let s of [-1,1])rect(x+s*(w/2-.06),y+.04,-5.276,.035,h-.085,edge)
+}
+function venueArchitecture(){
+ const col=places[area].col
+ // Overhead crossbeam and suspended nameplate surround, all above y4.7.
+ // Leave the existing venue name and clickable labels unobscured.
+ block(0,4.83,-5.08,16.7,.18,.38,navy)
+ rect(0,4.87,-4.875,16.55,.068,col)
+ for(let s of [-1,1]){
+  block(s*3.62,4.64,-5.10,.22,.37,.47,brass)
+  rect(s*3.62,4.67,-4.85,.103,.27,cream)
+ }
+ rearBand(0,4.54,16.1,col)
+ if(area===0){
+  // Art-deco train information hall: original geometric departure board headers.
+  for(let s of [-1,1]){
+   framePanel(s*5.65,1.13,3.68,2.52,'#172946',col)
+   for(let j=0;j<4;j++){
+    rect(s*5.65,1.28+j*.49,-5.25,3.37,.42,j%2?'#354a60':'#293d55')
+    rect(s*5.65-1.37,1.4+j*.49,-5.24,.28,.09,cream)
+    rect(s*5.65+.82,1.41+j*.49,-5.22,.72,.073,j===3?rose:col)
+    for(let q=0;q<5;q++)rect(s*5.65-.73+q*.29,1.41+j*.49,-5.22,.18,.074,cream)
+   }
+   label(s*5.65,3.45,-5.24,s<0?'NIGHT SERVICES':'ARRIVAL BOARD',col,.23,3.1,'800')
+  }
+ }else if(area===1){
+  // High conservatory fanlights and stained-glass coloured arch ribs over existing bays.
+  for(let s of [-1,1]){
+   const x=s*5.7
+   for(let j=-2;j<=2;j++){
+    const a=x+j*.8
+    rect(a,3.8,-5.46,.77,.6,j%2===0?'#427f77':'#3c6882','#b4cf98')
+    arch(a,4.39,-5.45,0,.38,'#78a5a0',0,pi,12)
+    arch(a,4.39,-5.44,.33,.049,brass,0,pi,12)
+    rect(a,3.8,-5.43,.045,.95,navy)
+   }
+   rearBand(x,3.775,4.36,col)
+  }
+ }else if(area===2){
+  // Café brewing/cup station above the existing counter footprint.
+  framePanel(0,1.65,3.55,1.22,'#532b42',cream)
+  label(0,2.62,-5.245,'MOON ROAST',cream,.22,2.83,'900')
+  for(let j=-3;j<=3;j++){
+   const x=j*.43
+   rect(x,1.88,-5.23,.19,.27,j%2===0?cream:'#cf8d70')
+   arch(x+.115,2.00,-5.215,.09,.035,brass,0,tau,10)
+   rect(x,1.83,-5.219,.29,.045,brass)
+  }
+  for(let s of [-1,1]){
+   rearBand(s*5.7,1.1,3.45,cream)
+   rect(s*5.7,3.4,-5.23,3.25,.25,navy)
+   for(let j=-3;j<=3;j++)rect(s*5.7+j*.45,3.46,-5.21,.18,.075,cream)
+  }
+ }else if(area===3){
+  // Meeting room club crest, brass wall pilasters and tall framed panels.
+  for(let s of [-1,1]){
+   framePanel(s*5.7,3.0,3.75,.88,'#6f344e',brass)
+   arch(s*5.7,3.43,-5.215,0,.34,navy,0,tau,18)
+   arch(s*5.7,3.43,-5.20,.28,.052,brass,0,tau,18)
+   for(let j=-2;j<=2;j++)rect(s*5.7+j*.13,3.34,-5.19,.063,.18+Math.abs(j)*.07,cream)
+   label(s*5.7,3.18,-5.193,s<0?'LISTEN':'TAKE TURNS',cream,.14,2.95,'800')
+  }
+ }else if(area===4){
+  // Original arcade hall wayfinding, pixel mosaic and coloured neon rails.
+  for(let s of [-1,1]){
+   framePanel(s*5.68,3.08,3.76,.87,'#28223f',col)
+   label(s*5.68,3.66,-5.21,s<0?'HIGH SCORES':'SERVICE DESK',s<0?rose:ice,.20,3.3,'900')
+   for(let j=-5;j<=5;j++)rect(s*5.68+j*.285,3.25,-5.18,.18,.15,[ice,violet,rose,sky,cream][(j+5)%5])
+   if(s>0)label(s*5.68,3.16,-5.17,'CHECK VAULT STATUS',cream,.10,3.1,'750')
+  }
+ }else if(area===5){
+  // Recording studio control-room monitor art and soundproofing trim.
+  for(let s of [-1,1]){
+   framePanel(s*5.72,3.08,3.75,.87,'#192b45',violet)
+   for(let j=0;j<18;j++){
+    const h=.1+.38*Math.abs(cos(j*.65)*sin(j*1.08))
+    rect(s*5.72-1.46+j*.171,3.24,-5.207,.078,h,j%3===0?cream:col)
+   }
+   label(s*5.72,3.82,-5.199,s<0?'RECORDING':'MONITOR',cream,.13,3.03,'800')
+  }
+ }else if(area===6){
+  // Flat's original window pelmets and warm art shelf. No new physical furniture.
+  for(let s of [-1,1]){
+   block(s*5.7,3.7,-5.35,3.8,.16,.35,'#785d85')
+   for(let j=0;j<9;j++)block(s*5.7-1.64+j*.41,3.19,-5.25,.22,.5,.13,j%2?'#b9899b':'#956f96')
+   rect(s*5.7,3.18,-5.15,3.78,.07,cream)
+  }
+ }
+}

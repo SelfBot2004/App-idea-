@@ -1,5 +1,7 @@
 'use strict'
 let hits=[],stick=[0,0],keys=new Set(),prior=[],last=0,frameTime=0,buttonTime=0
+const PAD_DEADZONE=.18;let padOwner=null,padMoveArmed=true,padActionsArmed=true,padMenuArmed=true,wasModal=false,joystickPointer=null
+const nativePads=new Map()
 function visit(i){
  if(area===i){back();walkTo(points[1]);return}
  if(area>=0)travel(-1)
@@ -19,7 +21,7 @@ function mapMenu(){
  add('p',save.visits.length+'/7 visited   ·   '+save.coins+' tickets   ·   '+save.collected.length+' flowers')
  btn('Night book',journal);btn('Favourites',()=>favourites())
  btn(save.zoom?'Wider view':'Closer view',()=>{save.zoom=save.zoom?0:1;persist();back()})
- btn('Controls',()=>{panel('Getting around');add('p','Use the stick or tap the floor. Tap signs and neighbours to walk over. The express pads open the map. Select a venue for a walk or an instant ride.');add('p','Controller: left stick to walk, A to interact, B to go back and Y for the map. Use the D-pad to cycle menu items. Keyboard: WASD, Enter and M.')})
+ btn('Controls',()=>{panel('Getting around');add('p','Use the stick or tap the floor. Tap signs and neighbours to walk over. The express pads open the map. Select a venue for a walk or an instant ride.');add('p','Controller: left stick / D-pad to walk, A interact, B back, Y map, hold X to run. D-pad moves between visible menu items; left/right changes a focused option list. A selects. Touch overrides the stick. Keyboard: WASD, Enter, Escape and M.')})
 }
 function projectFloor(x,z){
  if(gl)return project(x,0,z)
@@ -75,7 +77,7 @@ function paintMarkers(){
  const ordered=points.slice().sort((a,b)=>a.x-b.x)
  for(let p of ordered){
   const [u,v,k]=projectFloor(p.x,p.z)
-  let active=target===p||near===p,door=area<0&&p.z<0
+  let active=target===p||near===p,door=area<0&&p.z<0&&places.some(q=>q.name===p.name&&q.x===p.x)
   if(u<-k*2.4||u>width+k*2.4||v>height*1.2)continue
   if(door&&gl){
    let top=project(p.x,3.96,-4.27)[1]
@@ -127,7 +129,7 @@ function use(){
 }
 $('#enter').onclick=use
 glass.onpointerdown=e=>{
- if(dlg.open)return
+ if(dlg.open||joystickPointer!==null||(e.pointerType==="mouse"&&e.button!==0))return
  let u=e.clientX*ratio,v=e.clientY*ratio
  for(let j=hits.length-1;j>=0;j--){
   let [l,b,r,f,p]=hits[j]
@@ -146,44 +148,189 @@ function steer(e){
  let r=Math.max(b.width*.32,Math.hypot(x,z));stick=[x/r,z/r]
  $('#nub').style.transform='translate('+stick[0]*65+'%,'+stick[1]*65+'%)'
 }
-joystick.onpointerdown=e=>{joystick.setPointerCapture(e.pointerId);steer(e)}
-joystick.onpointermove=e=>{if(joystick.hasPointerCapture(e.pointerId))steer(e)}
-function release(){stick=[0,0];$('#nub').style.transform='';keys.clear()}
-joystick.onlostpointercapture=release
-window.onblur=release
+function stopTouch(){
+ const id=joystickPointer;joystickPointer=null;stick=[0,0];$('#nub').style.transform=''
+ if(id!==null&&joystick.hasPointerCapture(id))joystick.releasePointerCapture(id)
+}
+function release(){stopTouch();keys.clear();padMoveArmed=false}
+joystick.onpointerdown=e=>{
+ if(dlg.open||joystickPointer!==null||(e.pointerType==='mouse'&&e.button!==0))return
+ joystickPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);halt();padMoveArmed=false;steer(e)
+ e.preventDefault()
+}
+joystick.onpointermove=e=>{if(e.pointerId===joystickPointer&&joystick.hasPointerCapture(e.pointerId))steer(e)}
+function releaseTouch(e){if(e.pointerId===joystickPointer){stopTouch();padMoveArmed=false}}
+joystick.onpointerup=releaseTouch
+joystick.onpointercancel=releaseTouch
+joystick.onlostpointercapture=releaseTouch
+function clearInput(){release();padActionsArmed=false;padMenuArmed=false;prior=[]}
+window.onblur=clearInput
 document.addEventListener?.('visibilitychange',()=>{
  if(document.hidden){
-  release();if(playing)playing.pause()
+  clearInput();if(playing)playing.pause()
   if(lastRadio!==null)clearTimeout(active)
  }else if(lastRadio!==null&&dlg.open)join(lastRadio)
 })
-window.onresize=size
+function updateViewport(){
+ if(!document.documentElement?.style)return
+ let v=window.visualViewport
+ document.documentElement.style.setProperty('--visual-height',(v?.height||innerHeight)+'px')
+ document.documentElement.style.setProperty('--visual-top',(v?.offsetTop||0)+'px')
+}
+window.onresize=()=>{size();updateViewport()}
+window.visualViewport?.addEventListener('resize',updateViewport)
+window.visualViewport?.addEventListener('scroll',updateViewport)
+updateViewport()
+function syncModal(){
+ if(dlg.open===wasModal)return
+ wasModal=dlg.open;release();padMenuArmed=false
+}
+if(typeof MutationObserver!=='undefined')new MutationObserver(syncModal).observe(dlg,{attributes:true,attributeFilter:['open']})
 window.onkeydown=e=>{
- if(dlg.open||e.repeat)return
- keys.add(e.key.toLowerCase())
- if(e.key==='Enter')use()
- if(e.key.toLowerCase()==='m')mapMenu()
- if(e.key==='Escape')back()
+ const k=e.key.toLowerCase()
+ if(k==='escape'&&!e.repeat){e.preventDefault();back();return}
+ if(dlg.open||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+ if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','enter','m'].includes(k)){
+  e.preventDefault();keys.add(k)
+  if(k==='enter')use()
+  if(k==='m')mapMenu()
+ }
 }
 window.onkeyup=e=>keys.delete(e.key.toLowerCase())
+function axisValue(v){return Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0}
+function radial(x,z){
+ x=axisValue(x);z=axisValue(z)
+ const length=Math.hypot(x,z)
+ if(length<=PAD_DEADZONE)return [0,0]
+ // The existing walking solver ignores magnitudes <=.13; preserve conscious
+ // low-speed movement just beyond the deadzone instead of adding dead travel.
+ const power=Math.max(.14,(Math.min(length,1)-PAD_DEADZONE)/(1-PAD_DEADZONE))
+ return [x/length*power,z/length*power]
+}
+function nativeState(id){
+ if(!Number.isInteger(id))return null
+ if(!nativePads.has(id))nativePads.set(id,{id:'native:'+id,axes:[0,0],hat:[0,0],buttons:Array(17).fill(false)})
+ return nativePads.get(id)
+}
+// Android Activity fallback. Native pad events are consumed in the Activity;
+// if both APIs expose the same hardware, choose the native owner once active.
+window.NightshiftNativePad={
+ button(id,index,pressed){
+  let p=nativeState(id)
+  if(p&&Number.isInteger(index)&&index>=0&&index<p.buttons.length)p.buttons[index]=!!pressed
+ },
+ axes(id,x,z,hx,hy){
+  let p=nativeState(id)
+  if(p){p.axes=[axisValue(x),axisValue(z)];p.hat=[axisValue(hx),axisValue(hy)]}
+ },
+ disconnect(id){
+  nativePads.delete(id)
+  if(padOwner==='native:'+id){padOwner=null;prior=[];padMoveArmed=false;padActionsArmed=false}
+ },
+ reset(){nativePads.clear();padOwner=null;clearInput()}
+}
+function nativeSnapshot(p){
+ const buttons=p.buttons.slice(),[x,z]=p.hat
+ if(x<-.5)buttons[14]=true;if(x>.5)buttons[15]=true
+ if(z<-.5)buttons[12]=true;if(z>.5)buttons[13]=true
+ return {...p,buttons}
+}
+function browserPads(){
+ try{
+  return Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected).map(p=>({
+   id:'web:'+p.index,axes:[axisValue(p.axes?.[0]),axisValue(p.axes?.[1])],
+   buttons:Array.from(p.buttons||[],b=>!!b?.pressed)
+  }))
+ }catch{return []}
+}
+function padActive(p){return p.buttons.some(Boolean)||Math.hypot(...p.axes)>PAD_DEADZONE}
+function readPad(){
+ const locals=[...nativePads.values()].map(nativeSnapshot),web=browserPads()
+ let available=locals.length?locals:web
+ let current=available.find(p=>p.id===padOwner)
+ if(!current){
+  const had=padOwner!==null
+  current=available.find(padActive)||null
+  if(had){padMoveArmed=false;padActionsArmed=false;padMenuArmed=false;prior=[]}
+  padOwner=current?.id||null
+ }
+ return current
+}
+function menuItems(){
+ return [...dlg.querySelectorAll('button,input,summary,select,textarea,[tabindex]')].filter(el=>
+  !el.disabled&&!el.closest('[hidden],[inert],[aria-hidden="true"]')&&el.getClientRects().length>0&&
+  getComputedStyle(el).visibility!=='hidden'&&el.tabIndex>=0)
+}
+function clearPadFocus(){dlg.querySelectorAll(".pad-focus").forEach(el=>el.classList.remove("pad-focus"))}
+document.addEventListener?.("pointerdown",clearPadFocus,true)
+function focusMenu(delta){
+ let items=menuItems();if(!items.length)return
+ let i=items.indexOf(document.activeElement)
+ const j=i<0?(delta<0?items.length-1:0):(i+items.length+delta)%items.length
+ clearPadFocus();items[j].classList.add("pad-focus");items[j].focus();items[j].scrollIntoView({block:'nearest',inline:'nearest'})
+}
+function stepMenu(delta,horizontal){
+ const active=document.activeElement
+ if(!horizontal||active?.tagName!=='SELECT'||!menuItems().includes(active)){focusMenu(delta);return}
+ // A controller cannot reliably open the platform select picker through an
+ // untrusted WebView JS click. Keep focus and step the enabled options instead.
+ const options=Array.from(active.options)
+ let next=active.selectedIndex+(delta<0?-1:1)
+ while(next>=0&&next<options.length){
+  const o=options[next]
+  if(!o.disabled&&!o.hidden&&!(o.parentElement?.tagName==='OPTGROUP'&&o.parentElement.disabled)){
+   active.selectedIndex=next
+   active.dispatchEvent(new Event('input',{bubbles:true}))
+   active.dispatchEvent(new Event('change',{bubbles:true}))
+   break
+  }
+  next+=delta<0?-1:1
+ }
+ clearPadFocus();active.classList.add("pad-focus")
+}
+function activateMenu(){
+ const active=document.activeElement
+ if(!menuItems().includes(active)){focusMenu(1);return}
+ if(active.tagName==='SELECT'){active.focus();return}
+ if(active.tagName==='INPUT'&&!['button','submit','checkbox','radio','file'].includes(active.type)){active.focus();return}
+ active.click()
+}
+let navRepeat=0,navDirection=0
 function control(dt){
- const pad=navigator.getGamepads?.()?.find?.(p=>p&&p.connected)
- const held=i=>!!pad?.buttons[i]?.pressed
- const edge=i=>held(i)&&!prior[i]
+ syncModal()
+ const pad=readPad(),held=i=>!!pad?.buttons[i]
+ const axis=radial(pad?.axes[0],pad?.axes[1])
+ const moveHeld=Math.hypot(...axis)>0||held(12)||held(13)||held(14)||held(15)
+ const anyHeld=!!pad?.buttons.some(Boolean)
+ if(!moveHeld&&joystickPointer===null)padMoveArmed=true
+ if(!anyHeld)padActionsArmed=true
+ const edge=i=>padActionsArmed&&held(i)&&!prior[i]
+ if(joystickPointer!==null)padMoveArmed=false
  if(edge(1)){if(target||paths.length)halt();else back()}
  else if(edge(3))mapMenu()
  else if(dlg.open){
-  const items=[...dlg.querySelectorAll('button:not(:disabled),input,summary')]
-  let delta=edge(12)||edge(14)?-1:edge(13)||edge(15)?1:0
-  if(delta&&items.length)items[(items.indexOf(document.activeElement)+items.length+delta)%items.length].focus()
-  if(edge(0)&&dlg.contains(document.activeElement))document.activeElement.click()
+  const vertical=held(12)?-1:held(13)?1:0
+  const horizontal=held(14)?-1:held(15)?1:0
+  const d=vertical||horizontal,selectStep=!vertical&&!!horizontal
+  const fresh=edge(12)||edge(14)||edge(13)||edge(15)
+  if(!d){navRepeat=0;navDirection=0;padMenuArmed=true}
+  else if(padActionsArmed&&padMenuArmed){
+   if(fresh||d!==navDirection){stepMenu(d,selectStep);navRepeat=.36;navDirection=d}
+   else if((navRepeat-=Math.max(0,dt))<=0){stepMenu(d,selectStep);navRepeat=.13}
+  }
+  if(edge(0))activateMenu()
  }else if(edge(0))use()
- prior=pad?Array.from(pad.buttons,b=>b.pressed):[]
+ prior=pad?pad.buttons.slice():[]
+ syncModal()
  if(dlg.open)return
+ navRepeat=0;navDirection=0
  const key=(a,b)=>+(keys.has(a)||keys.has(b))
- let x=stick[0]+key('d','arrowright')-key('a','arrowleft')+held(15)-held(14)+(pad?.axes[0]||0)
- let z=stick[1]+key('s','arrowdown')-key('w','arrowup')+held(13)-held(12)+(pad?.axes[1]||0)
- move(dt,x,z,held(2)||keys.has('shift'))
+ const kx=key('d','arrowright')-key('a','arrowleft'),kz=key('s','arrowdown')-key('w','arrowup')
+ let x=kx,z=kz
+ if(joystickPointer!==null){x=stick[0];z=stick[1]}
+ else if(padMoveArmed){x+=held(15)-held(14)+axis[0];z+=held(13)-held(12)+axis[1]}
+ const running=keys.has('shift')||(joystickPointer===null&&padMoveArmed&&held(2))
+ move(dt,x,z,running)
 }
 function tick(ms){
  requestAnimationFrame(tick)

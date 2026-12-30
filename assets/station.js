@@ -180,6 +180,7 @@ function facade(place,i){
 function hall(){
  skyline();paving(30,false)
  places.forEach(facade)
+ stationStructure();nightEditionRack()
  for(let a=-28;a<=28;a+=8){
   if(a===-4||a===12||a===-20||a===28)tree(a,-1.61)
   else lantern(a,-1.61,2.5)
@@ -203,3 +204,134 @@ function hall(){
  }
 }
 
+
+// Central's architecture is an original late-night station, not a kit of identical doors.
+// All additions are high above guests or on existing facade footprints; no nav bounds change.
+function stationCornice(x,z,w,col){
+ block(x,4.23,z,w,.16,.74,navy)
+ block(x,4.39,z,w-.15,.09,.79,brass)
+ rect(x,4.405,z+.403,w-.22,.027,col)
+ for(let k=-3;k<=3;k++){
+  block(x+k*1.03,4.28,z+.41,.51,.115,.08,'#754b62')
+  rect(x+k*1.03,4.305,z+.462,.34,.042,cream)
+ }
+}
+function stationClock(x,y,z,r){
+ arch(x,y,z,0,r+.095,navy,0,tau,28)
+ arch(x,y,z+.018,r-.045,.105,brass,0,tau,28)
+ arch(x,y,z+.024,0,r-.055,'#e0b77d',0,tau,28)
+ for(let j=0;j<12;j++){
+  let a=j*tau/12,rad=r*.75
+  rect(x+sin(a)*rad,y+cos(a)*rad-.045,z+.032,.046,j%3===0?.09:.052,navy)
+ }
+ // Fixed decorative clock artwork, not a claim about real time.
+ rect(x,y-.025,z+.045,.035,r*.53,navy)
+ quad([x-.016,y-.016,z+.047],[x+.016,y+.013,z+.047],[x+r*.46,y-r*.26,z+.047],[x+r*.44,y-r*.29,z+.047],navy)
+ arch(x,y,z+.048,0,.044,rose,0,tau,12)
+}
+function facadeCrown(p,i){
+ const x=p.x,z=-4.65,c=p.col
+ stationCornice(x,z,7.96,c)
+ // Distinct silhouettes and original station emblems.
+ if(i===0){
+  block(x,4.48,z-.16,3.7,.57,.48,'#354e69')
+  arch(x,4.85,z+.12,0,1.06,'#354e69',0,pi,24)
+  arch(x,4.85,z+.13,.96,.105,brass,0,pi,24)
+  stationClock(x,5.05,z+.16,.62)
+  for(let s of [-1,1]){block(x+s*1.84,4.48,z,.29,.82,.35,navy);block(x+s*1.84,5.28,z,.44,.075,.43,brass)}
+ }else if(i===1){
+  // Conservatory: original arched glass silhouette with bronze ribbing.
+  for(let j=-2;j<=2;j++){
+   const u=x+j*1.38
+   rect(u,4.48,z+.04,1.34,.63,'#347b82','#b5d99c')
+   arch(u,5.1,z+.06,0,.666,'#5b9689',0,pi,18)
+   arch(u,5.1,z+.07,.58,.09,brass,0,pi,18)
+   rect(u,4.5,z+.09,.044,1.02,navy)
+  }
+  block(x,4.48,z,7.18,.065,.46,brass)
+ }else if(i===2){
+  // Moon crescent cutout, paired terrace clerestory windows.
+  for(let s of [-1,1]){
+   block(x+s*2.25,4.47,z-.06,2.05,.7,.41,'#54374f')
+   rect(x+s*2.25,4.55,z+.158,1.76,.52,'#d99174','#ffce88')
+   for(let j=-1;j<=1;j++)rect(x+s*2.25+j*.43,4.55,z+.172,.04,.52,navy)
+  }
+  arch(x,5.05,z+.12,0,.72,cream,0,tau,28)
+  arch(x+.27,5.24,z+.14,0,.57,navy,0,tau,28)
+  for(let s of [-1,1])rect(x+s,5.31,z+.12,.09,.09,cream)
+ }else if(i===3){
+  block(x,4.48,z-.04,6.7,.52,.41,'#542341')
+  for(let s of [-1,1]){
+   arch(x+s*2.2,4.87,z+.18,.34,.09,brass,0,pi,18)
+   rect(x+s*2.2,4.52,z+.19,.77,.35,'#713e67')
+   rect(x+s*2.2,4.6,z+.20,.047,.6,cream)
+  }
+  arch(x,5.0,z+.19,.87,.11,brass,0,pi,24)
+  arch(x,5.0,z+.20,.67,.055,rose,0,pi,24)
+  rect(x,4.53,z+.21,1.77,.47,navy)
+  label(x,4.77,z+.24,'AFTER HOURS',c,.15,1.5,'800')
+ }else if(i===4){
+  block(x,4.48,z,6.6,.52,.4,'#26254d')
+  for(let s of [-1,1])for(let j=0;j<4;j++)rect(x+s*(1.02+j*.52),4.58,z+.21,.38,.29,[ice,rose,violet,sky][j])
+  rect(x,4.51,z+.22,1.5,.46,navy)
+  label(x,4.76,z+.24,'PLAY',cream,.24,1.35,'900')
+ }else if(i===5){
+  block(x,4.49,z,6.63,.61,.4,'#4f3d69')
+  for(let j=0;j<19;j++){
+   const h=.11+.4*Math.abs(sin(j*1.68)*cos(j*.51))
+   rect(x-2.91+j*.325,4.59,z+.21,.16,h,j%4===0?cream:c)
+  }
+  rect(x,5.11,z+.211,6.1,.028,brass)
+ }else{
+  block(x,4.48,z,6.52,.87,.38,'#344b69')
+  for(let j=-2;j<=2;j++){
+   block(x+j*1.24,4.54,z+.212,.91,.67,.15,navy)
+   rect(x+j*1.24,4.61,z+.295,.72,.49,j===0?cream:'#6a9ac0')
+   rect(x+j*1.24,4.61,z+.31,.045,.49,navy)
+   rect(x+j*1.24,4.83,z+.32,.72,.043,navy)
+  }
+  block(x,5.31,z,6.75,.16,.61,navy)
+  block(x,5.45,z,6.84,.065,.7,brass)
+ }
+}
+function stationStructure(){
+ // Railway viaduct / riveted fascia. No additional posts enter pedestrian space.
+ for(let i=-8;i<=8;i++){
+  const x=i*6
+  rect(x,4.11,-10.20,5.97,.36,'#334264')
+  rect(x,4.13,-10.18,5.99,.048,brass)
+  rect(x,4.39,-10.18,5.99,.042,'#796786')
+  for(let j=0;j<6;j++)rect(x-2.5+j*.99,4.22,-10.16,.075,.075,'#a98987')
+ }
+ // Thin Art Deco roofline ribbons behind each shop; cheap static geometry.
+ for(let i=-3;i<=3;i++){
+  const x=i*8
+  block(x,6.22,-5.92,7.7,.18,.48,navy)
+  rect(x,6.31,-5.66,7.65,.053,brass)
+  for(let s of [-1,1]){
+   quad([x+s*.12,6.32,-5.64],[x+s*.25,6.32,-5.64],[x+s*3.8,7.46,-5.64],[x+s*3.57,7.46,-5.64],navy)
+   rect(x+s*3.69,6.33,-5.62,.08,1.14,brass)
+  }
+ }
+ places.forEach(facadeCrown)
+}
+function nightEditionRack(){
+ // Mounted on Departures frontage beyond the walkable boundary; open point at x=-21.52,z=-3.12.
+ const x=-22.12,z=-4.12
+ block(x,.22,z,1.12,1.54,.24,navy)
+ block(x,.22,z+.02,1.20,.13,.31,brass)
+ block(x,1.68,z+.01,1.22,.27,.32,'#213551')
+ rect(x,1.76,z+.181,1.14,.08,cream)
+ label(x,1.815,z+.192,'NIGHT EDITION',navy,.09,1.02,'900')
+ for(let j=0;j<3;j++){
+  const h=.44+j*.375
+  block(x,h,z+.14,1.04,.11,.21,brass)
+  for(let p=0;p<2;p++){
+   const u=x-.265+p*.53
+   rect(u,h+.095,z+.254,.45,.25,'#ebdcb3')
+   rect(u-.035,h+.27,z+.266,.32,.045,navy)
+   for(let k=0;k<3;k++)rect(u-.02,h+.13+k*.045,z+.266,.31-(k%2)*.07,.014,'#77707e')
+   rect(u+.12,h+.15,z+.272,.11,.09,j%2?rose:sky)
+  }
+ }
+}

@@ -7,10 +7,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: node tests/routes.cjs
+      - run: for test in tests/*.cjs; do node "$test" || exit 1; done
       - run: bash build.sh
-      - run: python -m pip install playwright==1.51.0
-      - run: timeout 150 python test.py
+      - run: bash test-native.sh
+      - run: python -m pip install playwright==1.51.0 pillow
+      - run: timeout 180 python test.py
+      - run: timeout 120 python tests/feature_ui.py
+      - run: timeout 180 python tests/dialogue_browser.py
+      - run: timeout 120 python tests/library_ui.py
+      - run: timeout 180 python tests/programmes_browser.py
+      - run: timeout 120 python tests/controls_ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

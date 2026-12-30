@@ -36,6 +36,7 @@ function layout(){
   point(4,.32,'Night book',journal,ice,1,.4)
  }else if(area<0){
   places.forEach((p,i)=>point(p.x,-3.12,p.name,()=>travel(i),p.col,1.55,3.4))
+  point(-21.52,-3.12,'Night Gazette',gazette,cream,1.02,1.7)
   for(let a=-28;a<=28;a+=8){
    wall(a,-1.61,[-4,12,-20,28].includes(a)?1.84:.5,[-4,12,-20,28].includes(a)?1.84:.5)
    wall(a,4.94,2.28,.77)
@@ -76,6 +77,7 @@ function layout(){
    wall(-5.3,-2.18,3.66,3.7);wall(5.5,-4.83,2.4,.7);wall(5.4,-.26,1.71,2.18)
    wall(2.72,-4.85,1,1);wall(0,-3.11,3.36,1.14)
    point(-4.1,1.5,'Wardrobe',wardrobe,rose)
+   point(3.85,2.2,'Collection shelf',collectionShelf,cream,1.15,1.5)
   }else if(area===1){
    wall(0,-2.15,2.95,2.93)
    points[1].z=.13

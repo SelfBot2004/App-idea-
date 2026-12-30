@@ -43,12 +43,12 @@ function stop(){
  stage=null;lastRadio=null
  token++;clearTimeout(active);if(playing){playing.pause();URL.revokeObjectURL(playing.src);playing=null}
 }
-function back(){if(dlg.open){stop();dlg.close();body.replaceChildren()}else if(target||paths.length)halt();else if(journey)arrive();else if(area>=0)travel(-1)}
+function back(){if(dlg.open){if(typeof cabinetResetMedia==='function')cabinetResetMedia();if(body.dataset)delete body.dataset.cabinetPanel;stop();dlg.close();body.replaceChildren()}else if(target||paths.length)halt();else if(journey)arrive();else if(area>=0)travel(-1)}
 dlg.oncancel=e=>{e.preventDefault();back()}
 function add(tag,s,root=body){let e=document.createElement(tag);e.textContent=s;root.append(e);return e}
 function btn(s,fn){let e=add('button',s);e.onclick=fn;return e}
 function panel(s){
- stop();halt();body.replaceChildren()
+ if(typeof cabinetResetMedia==='function')cabinetResetMedia();if(body.dataset)delete body.dataset.cabinetPanel;stop();halt();body.replaceChildren()
  add('small','NIGHTSHIFT  /  CENTRAL');add('h2',s)
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
@@ -65,25 +65,6 @@ function apps(){
  btn('Edit favourites',()=>favourites(true))
  q.oninput=()=>items.forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(q.value.toLowerCase()))
 }
-function refresh(){
- roms=native?Object.entries(JSON.parse(native.titles())).sort((a,b)=>a[1].localeCompare(b[1])):[]
- pageIndex=Math.min(pageIndex,Math.max(0,Math.ceil(roms.length/8)-1))
- if(area===4)layout()
-}
-function library(){
- panel('Game vault');refresh()
- add('p','Link a game file to add a door. Opening it needs an installed emulator that accepts Android file links.')
- if(native)btn('＋ Link ROM',()=>native.pick()).className='go'
- else add('p','File linking is available on Android.')
- roms.forEach(([id,name],i)=>{
-  btn(name,()=>game(id,name))
-  btn('Locate '+(i+1),()=>{pageIndex=Math.floor(i/8);travel(4);walkTo(points[4+i%8])})
- })
-}
-function game(id,name){
- panel(name);btn('Open with…',()=>native.play(id)).className='go'
- btn('Unlink door',()=>{native.forget(id);library()})
-}
 const rooms=[['chairs','credit','breaks'],['tea','quiz']],titles=['Villains Anonymous','Midnight café']
 function slot(room,now=Date.now()){
  const keys=rooms[room],dur=keys.map(k=>scripts[k].length*(room?5500:8000)),total=dur.reduce((a,b)=>a+b)
@@ -98,13 +79,14 @@ function eventsMenu(){
  let s=slot(i);add('p',name+'  ·  '+sceneNames[s.key]+'  ·  '+s.left+'s left')
  btn('Walk there',()=>visit(i?2:3));btn('Listen live',()=>join(i))
  })
- btn('Ask the group',ask);btn('All sessions',archive)
+ if(typeof appendLifeAgenda==='function')appendLifeAgenda()
+ btn('Ask the group',ask);btn('Extended sessions',programmeMenu);btn('All sessions',archive);btn('Night Gazette',gazette)
 }
 function join(room){
  let s=slot(room)
  line(s.key,s.index,room,s.wait)
 }
-function line(key,i,room=null,remaining=0){
+function line(key,i,room=null,remaining=0,programme=null){
  const live=room!==null,list=scripts[key],id=key+'-'+i,raw=list[i]
  if(!save.seen.includes(key)){save.seen.push(key);persist()}
  panel(live?titles[room]:'After hours');lastRadio=room
@@ -117,7 +99,7 @@ function line(key,i,room=null,remaining=0){
  add('p',raw.slice(1)).id='speech'
  let status=add('small',(sceneNames[key]||'Advice')+' · CAPTIONS')
  add('br','')
- if(live){
+ if(programme){programme.controls(current)}else if(live){
  btn('From the start',()=>line(key,0));btn('Ask the group',ask)
  active=setTimeout(()=>join(room),remaining+15)
  }else{
@@ -138,7 +120,7 @@ function line(key,i,room=null,remaining=0){
   const offset=(room===0?8:5.5)-remaining/1000
   if(offset>0&&offset<playing.duration)playing.currentTime=offset
  }
- playing.play().catch(()=>{if(current===token)status.textContent=id+' · TAP REPLAY'})
+ if(!programme||programme.canPlay())playing.play().catch(()=>{if(current===token)status.textContent=id+' · TAP REPLAY'})
  btn('Replay',()=>{playing.currentTime=0;playing.play().catch(()=>status.textContent='Unable to play clip')})
  }
  }
@@ -147,7 +129,7 @@ function ask(){
  panel('Take a chair')
  add('p','Pick a subject or describe it briefly. Keywords choose a scripted scene. Your words stay here and are discarded when you leave.')
  let q=add('input','');q.placeholder='What’s on your mind?';q.autocomplete='off'
- btn('Find a scene',()=>line(/friend|argu|fight|row\b/i.test(q.value)?'friend':/lonely|alone|left out/i.test(q.value)?'lonely':/work|build|game|project|making/i.test(q.value)?'build':'open',0))
+ btn('Find a scene',()=>line(adviceSceneFor(q.value),0))
  add('p','')
  for(let k in advice)btn(advice[k][0],()=>line(k,0))
 }

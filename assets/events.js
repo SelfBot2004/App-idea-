@@ -55,6 +55,7 @@ show(1,'shift','Shift swap',[
  '3I withdraw my application.'])
 function archive(){
  panel('Session library')
+ btn('Extended sessions',programmeMenu)
  rooms.forEach((keys,i)=>{
   add('p',titles[i])
   keys.forEach(k=>btn((save.seen.includes(k)?'✓ ':'')+sceneNames[k],()=>line(k,0)))
@@ -158,3 +159,29 @@ function sequence(seq){
  active=setTimeout(()=>flash(0),460)
 }
 
+// Add locally scheduled original station activities to the established live radio list.
+// No timers: computed when the menu opens, or upon explicit player interaction.
+function appendLifeAgenda(){
+ const now=Date.now();syncLife(now)
+ add('small','NEIGHBOURHOOD TIMETABLE')
+ for(const event of NightLife.agenda(now).sort((a,b)=>Number(b.active)-Number(a.active)||a.remaining-b.remaining)){
+  const minutes=Math.ceil(event.remaining/60000)
+  add('p',event.name+' · '+(event.active?'On now · '+minutes+'m left':'In '+minutes+'m')+' · '+places[event.venue].name)
+  btn('Walk there',()=>visit(event.venue))
+  if(event.active)btn('Join '+event.name,()=>joinLifeEvent(event.id))
+ }
+}
+function joinLifeEvent(id){
+ const now=Date.now(),event=NightLife.agenda(now).find(q=>q.id===id&&q.active)
+ if(!event){eventsMenu();note('That session has finished. Check the next one.');return}
+ lifeEvent(id,now)
+ switch(id){
+  case 'circle':join(0);break
+  case 'cafe':join(1);break
+  case 'quiz':quizGame();break
+  case 'advice':ask();break
+  case 'garden':garden();break
+  case 'arcade':rush();break
+  case 'sound':booth();break
+ }
+}

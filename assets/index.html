@@ -4,23 +4,45 @@
 <title>Nightshift • Central</title>
 <style>
 *{box-sizing:border-box;touch-action:manipulation}
-:root{color-scheme:dark;--ice:#91ffdb;--char:#111528;--gold:#ffce82}
+:root{color-scheme:dark;--ice:#91ffdb;--char:#111528;--gold:#ffce82;
+ --safe-top:max(env(safe-area-inset-top,0px),var(--native-safe-top,0px));
+ --safe-right:max(env(safe-area-inset-right,0px),var(--native-safe-right,0px));
+ --safe-bottom:max(env(safe-area-inset-bottom,0px),var(--native-safe-bottom,0px));
+ --safe-left:max(env(safe-area-inset-left,0px),var(--native-safe-left,0px));
+ --hud-gap:clamp(8px,2.5vw,22px);
+ --visual-height:100vh;--visual-top:0px;
+}
+@supports(height:100dvh){:root{--visual-height:100dvh}}
+
 body{margin:0;background:#101329;color:#fff6df;font:15px/1.4 system-ui,sans-serif;user-select:none;overflow:hidden}
 #world,#glass,#fade{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #fade{opacity:0;background:#101329;pointer-events:none}
-header,footer{position:fixed;display:flex;justify-content:space-between;align-items:center;inset:9px max(3.5%,env(safe-area-inset-right)) auto max(3.5%,env(safe-area-inset-left));pointer-events:none}
-footer{top:auto;bottom:9px;align-items:flex-end}
-button,input{border:1px solid #75789377;background:#232843;color:inherit;font:inherit;font-weight:650;border-radius:10px;padding:10px 14px;margin:3px;max-width:100%;overflow-wrap:anywhere;pointer-events:auto;min-height:42px}
+header,footer{position:fixed;display:flex;justify-content:space-between;align-items:center;gap:8px;
+ left:calc(var(--safe-left) + var(--hud-gap));right:calc(var(--safe-right) + var(--hud-gap));top:calc(var(--safe-top) + 8px);pointer-events:none}
+header>div{display:flex;flex-wrap:wrap;justify-content:flex-end;min-width:0;gap:2px}
+footer>div:last-child{min-width:0;display:flex;flex-wrap:wrap;gap:2px;justify-content:flex-end}
+
+footer{top:auto;bottom:calc(var(--safe-bottom) + 8px);align-items:flex-end}
+button,input{border:1px solid #75789377;background:#232843;color:inherit;font:inherit;font-weight:650;border-radius:10px;padding:10px 14px;margin:3px;max-width:100%;overflow-wrap:anywhere;pointer-events:auto;min-height:44px}
+select{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:44px;margin:6px 0 12px;padding:8px;border:1px solid #75789377;border-radius:10px;background:#232843;color:inherit;font:inherit;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;pointer-events:auto}
 header button,footer button{background:#10132af2;box-shadow:0 2px 0 #080e20a1}
-header strong{display:flex;align-items:center;gap:10px;background:#10132aeb;padding:9px 14px;border-radius:11px;font-size:14px}
+header strong{flex-shrink:0;display:flex;align-items:center;gap:10px;background:#10132aeb;padding:9px 14px;border-radius:11px;font-size:14px}
 #clock{color:var(--gold);font-variant-numeric:tabular-nums}#where{border-left:1px solid #76789c;padding-left:10px}
+button.pad-focus,input.pad-focus,summary.pad-focus,select.pad-focus,textarea.pad-focus,[tabindex].pad-focus{outline:3px solid var(--gold);outline-offset:1px}
 button:active,button:focus-visible,.go{background:var(--ice);color:#10172a}button:disabled{opacity:.55}
-#enter{min-width:114px;max-width:34vw;min-height:50px;border-radius:14px}
-#stick{width:clamp(86px,24vh,144px);aspect-ratio:1;border-radius:50%;background:#141833a6;box-shadow:inset 0 0 0 1px #dce5ff72;touch-action:none;pointer-events:auto;display:grid;place-items:center}
+#enter{min-width:100px;max-width:min(42vw,240px);min-height:50px;border-radius:14px}
+#stick{flex-shrink:0;width:clamp(78px,22vh,144px);aspect-ratio:1;border-radius:50%;background:#141833a6;box-shadow:inset 0 0 0 1px #dce5ff72;touch-action:none;pointer-events:auto;display:grid;place-items:center}
 #nub{width:47%;height:47%;border-radius:50%;border:2px solid #ffffff64;background:#e5fffa66;box-shadow:0 3px 9px #1013336b;pointer-events:none}
 b,small{font-weight:750;letter-spacing:1.6px;color:var(--ice)}
-#toast{position:fixed;bottom:6%;left:50%;transform:translateX(-50%);border-radius:12px;background:#0c1029e8;color:var(--gold);padding:8px 15px;pointer-events:none;text-align:center}
-dialog{background:linear-gradient(146deg,#202541,#11152d);border:1px solid #686d90;border-radius:18px;color:inherit;width:min(620px,92vw);max-height:92vh;padding:20px;overflow:auto;box-shadow:0 20px 70px #08081cab}
+#toast{position:fixed;bottom:calc(var(--safe-bottom) + 72px);left:50%;transform:translateX(-50%);border-radius:12px;background:#0c1029e8;color:var(--gold);padding:8px 15px;pointer-events:none;text-align:center}
+dialog{position:fixed;inset:calc(var(--visual-top) + var(--safe-top) + 8px) calc(var(--safe-right) + 8px) auto calc(var(--safe-left) + 8px);margin:0 auto;
+ background:linear-gradient(146deg,#202541,#11152d);border:1px solid #686d90;border-radius:18px;color:inherit;
+ width:min(620px,calc(100vw - var(--safe-left) - var(--safe-right) - 16px));max-height:max(80px,calc(var(--visual-height) - var(--safe-top) - var(--safe-bottom) - 16px));padding:20px;overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 70px #08081cab}
+@supports(height:100dvh){
+ dialog{bottom:max(8px,calc(100dvh - var(--visual-height) - var(--visual-top) + var(--safe-bottom) + 8px));margin:auto}
+}
+
+dialog section{min-width:0;overflow-wrap:anywhere}
 dialog::backdrop{background:#080b20ad}
 #close{position:sticky;float:right;top:0;font-size:20px;line-height:1;z-index:1}
 h2{margin:5px 0 14px}p{line-height:1.47}#speech{border-left:3px solid var(--gold);padding-left:13px;font-size:18px;margin:8px 0}
@@ -29,13 +51,25 @@ input{width:96%;user-select:text}summary{padding:7px}
 #roomMap button{border-top:3px solid var(--accent);font-size:14px;min-height:66px;padding:7px}
 #roomMap span{display:block;color:#a1adc4;font-size:11px}
 section canvas{display:block;margin:0 auto 8px;image-rendering:pixelated}
-#keys{display:flex;margin:12px 0}#keys button{flex:1;height:24vh;font-size:24px}
+#keys{display:flex;margin:12px 0}#keys button{flex:1;min-width:0;height:clamp(50px,19vh,110px);font-size:24px}
 @media(max-height:480px){
  body{font-size:13px}dialog{padding:12px 16px}h2{font-size:19px;margin:2px 0 7px}
  button{padding:8px 11px;margin:2px}#speech{font-size:16px}p{margin:7px 0}
  header strong{font-size:12px}#toast{max-width:43vw}
 }
-@media(max-width:700px){#clock,header b{display:none}#where{border:0;padding:0}header button{padding:7px;font-size:12px}#roomMap{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:700px){#clock,header b{display:none}#where{border:0;padding:0}header button{padding:7px;font-size:12px}#roomMap{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:460px) and (orientation:portrait){
+ header{flex-direction:column;align-items:stretch;gap:3px}header strong{align-self:flex-start;padding:6px 10px}
+ header>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+ header button{min-width:0;margin:0;padding:6px 3px;line-height:1.15}
+ #stick{width:clamp(78px,24vw,112px)}
+ footer>div:last-child{flex-direction:column;align-items:flex-end}
+ footer button{margin:2px;max-width:min(47vw,190px)}
+ #roomMap{grid-template-columns:repeat(2,minmax(0,1fr))}
+ dialog{padding:12px}#toast{max-width:72vw;bottom:calc(var(--safe-bottom) + 112px)}
+}
+@media(prefers-reduced-motion:reduce){#fade{animation:none}}
+
 </style></head>
 <body>
 <canvas id="world"></canvas><canvas id="glass"></canvas><div id="fade"></div>
@@ -46,6 +80,6 @@ section canvas{display:block;margin:0 auto 8px;image-rendering:pixelated}
 <div id="toast" hidden></div>
 <dialog><button id="close" onclick="back()" aria-label="Close">×</button><section></section></dialog>
 <script src="scripts.js"></script><script src="render.js"></script><script src="station.js"></script>
-<script src="decor.js"></script><script src="interiors.js"></script><script src="hub.js"></script><script src="travel.js"></script>
-<script src="life.js"></script><script src="events.js"></script><script src="rail.js"></script><script src="play.js"></script>
+<script src="decor.js"></script><script src="interiors.js"></script><script src="hub.js"></script><script src="library.js"></script><script src="news.js"></script><script src="travel.js"></script>
+<script src="life_sim.js"></script><script src="life.js"></script><script src="events.js"></script><script src="dialogue.js"></script><script src="programmes.js"></script><script src="rail.js"></script><script src="service_puzzle.js"></script><script src="play.js"></script>
 </body></html>

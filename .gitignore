@@ -6,3 +6,25 @@ out/
 *.gba
 *.nes
 *.sav
+# User-owned ROMs, imported art and recordings stay outside source control.
+roms/
+ROMs/
+game-files/
+asset-packs/
+private-recordings/
+*.sfc
+*.smc
+*.gb
+*.gbc
+*.n64
+*.z64
+*.v64
+*.nds
+*.3ds
+*.cia
+*.gen
+*.gg
+*.iso
+*.chd
+*.cso
+*.pbp

@@ -71,7 +71,7 @@ function lounge(){
  rect(0,3.05,-5.47,6.17,.04,col)
  label(0,3.62,-5.42,name.toUpperCase(),col,.55,5.6,'900')
  for(let s of [-1,1])rect(s*3,3.29,-5.45,.062,.58,brass)
- venueFloor(wall);details()
+ venueFloor(wall);details();venueArchitecture()
  tile(0,.03,5.12,3.44,.91,navy)
  tile(0,.035,4.73,3.36,.065,col)
  if(area===3){
@@ -118,7 +118,7 @@ function lounge(){
   block(-5.3,.6,-2.18,3.52,.27,3.58,cream)
   block(-5.3,.88,-1.66,3.57,.13,2.57,'#6882bc')
   for(let s of [-1,1])block(-5.3+s*.8,.88,-3.48,1.36,.23,.63,'#ffe4c8')
-  shelf(5.5,-4.83,col);table(5.4,.1,brass);chair(5.4,-.89,blue)
+  shelf(5.5,-4.83,col);flatGuestNook()
   pot(2.72,-4.85)
   counter(0,-3.11,3.21,col)
   block(0,1.21,-3.11,1.48,1,.27,navy)
@@ -144,3 +144,23 @@ function lounge(){
 }
 function architecture(){if(area===7)carriage();else if(area<0)hall();else lounge()}
 
+// A two-place guest settee and low table replace the old single chair/table inside
+// the unchanged original Flat 07 obstacle [4.545,6.255] x [-1.35,.83].
+function flatGuestNook(){
+ const x=5.4,z=-.91
+ block(x,.025,z,1.53,.075,.64,navy)
+ for(let s of [-1,1]){
+  block(x+s*.62,.10,z,.10,.20,.49,brass)
+  block(x+s*.67,.30,z,.19,.47,.66,'#6e84ae')
+  block(x+s*.34,.32,z+.015,.58,.18,.55,'#91a5c6')
+  block(x+s*.34,.48,z-.225,.58,.55,.17,'#6379a0')
+  block(x+s*.34,.62,z-.108,.43,.22,.10,s<0?'#bb8a9e':'#e4bf92')
+ }
+ block(x,.27,z,1.5,.07,.64,'#273652')
+ const t=.32
+ pillar(x,.02,t,.27,.07,navy,12)
+ pillar(x,.09,t,.074,.37,brass,9)
+ pillar(x,.46,t,.44,.09,'#b97862',16)
+ pillar(x-.15,.55,t,.09,.15,cream,9)
+ tile(x+.14,.553,t,.25,.19,'#f0dca7')
+}
