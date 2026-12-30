@@ -37,7 +37,8 @@ with sync_playwright() as pw:
  p.wait_for_function("guestWorldCache.size===8&&[...guestWorldCache.values()].every(q=>q.status==='ready')")
  ok(p.evaluate("[...guestWorldCache.values()].every(q=>q.canvas.width===shapes[q.id][0]&&q.canvas.height===shapes[q.id][1]&&q.speaker===shapes[q.id][4])"),'every exact primary shape and identity')
  ok(p.evaluate("guestWorldCache.size===8&&guestWorldCache.get('streetfighter').canvas.height===80"),'bounded 80-high Ryu canvas')
- ok(p.evaluate("hits.every(h=>points.includes(h[4])||actors.includes(h[4]))"),'guest art adds no hitboxes')
+ ok(p.evaluate("""()=>{const social=guestWorldSocialPoints();return hits.every(h=>points.includes(h[4])||actors.includes(h[4])||(h[4].guestSocial&&social.includes(h[4])&&guestSocialVisible.some(v=>v.e.id===h[4].guestIdentity.id)))}"""),'only visible assigned local guest social hits added')
+ ok(p.evaluate("""()=>{const a=guestWorldSocialPoints();return a.length===8&&new Set(a.map(p=>p.guestIdentity.id)).size===8&&a.every((q,i)=>!points.includes(q)&&!actors.includes(q)&&clear(q.x,q.z)&&a.every((r,j)=>i===j||dist(q,r)>1.5))}"""),'all eight distinct clear guest approaches on actual current socket bank')
  p.evaluate("game('streetfighter','Street Fighter II Turbo')")
  for name in ['Verified local game sprite','Verify and preview local sprite','Use Ryu in guest meetings']:
   p.get_by_role('button',name=name).tap()
@@ -49,7 +50,7 @@ with sync_playwright() as pw:
  ok(p.evaluate("!guestWorldCache.get('streetfighter')?.canvas"),'changed Ryu grant hides art')
  p.evaluate("fixture.find(x=>x.id==='kirby').readable=false;refresh()")
  p.wait_for_function("!guestWorldCache.has('kirby')")
- ok(p.evaluate("!powerActive('kirby')"),'revoked Kirby socket absent')
+ ok(p.evaluate("!powerActive('kirby')&&!guestWorldSocialPoints().some(q=>q.guestIdentity.id==='kirby')"),'revoked Kirby socket and social interaction absent')
  p.evaluate("travel(6);collectionShelf()")
  p.get_by_role('button',name='Guest gallery',exact=False).first.tap()
  p.wait_for_function("!!document.querySelector('dialog[open]')")

@@ -154,5 +154,6 @@ function districtResidentLine(i,n,context={}){
  const c=Math.max(2,Number.isFinite(n)?Math.floor(n):2)
  if(c>=5&&c%9===0&&Number(context.missedMinutes)>=1440)return districtReturn[j]
  if(c>=4&&c%8===4&&Number(context.metDays)>=3)return districtFamiliar[j]
- return districtResidentDialogue[j][(c-2)%districtResidentDialogue[j].length]
+ const reusable=typeof StationChatter!=='undefined'?StationChatter.pick(i,c,context):null
+ return reusable||districtResidentDialogue[j][(c-2)%districtResidentDialogue[j].length]
 }

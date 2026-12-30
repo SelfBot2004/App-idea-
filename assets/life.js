@@ -67,6 +67,7 @@ function journal(){
  btn('What’s on',eventsMenu)
  if(typeof appendPassportKeepsake==='function')appendPassportKeepsake()
  if(typeof appendGuestAgendaJournal==='function')appendGuestAgendaJournal()
+ if(typeof appendDiscoveryJournal==='function')appendDiscoveryJournal()
  const visitor=NightLife.visitor(lifeState,Date.now());if(visitor)add('p',cast[visitor.i]+(visitor.active?' is visiting Flat 07.':' is coming to Flat 07 shortly.'))
  btn('Invite a neighbour',inviteNeighbour)
  if(typeof appendGuestGalleryJournal==='function')appendGuestGalleryJournal()
@@ -92,7 +93,7 @@ function wardrobe(){
  panel('Wardrobe')
  add('p','Pick a coat. Your total tickets unlock colours.')
  ;['Snow','Raspberry','Lagoon','Mint','Night porter'].forEach((s,i)=>{
-  let unlocked=i===4?save.quests===5:save.coins>=i*4
+  let unlocked=i===4?save.quests===5:(typeof keepsakeLifetimeTickets==='function'?keepsakeLifetimeTickets():save.coins)>=i*4
   let b=btn((save.coat===i?'✓ ':'')+s+(unlocked?'':i===4?' · Finish delivery':' · '+i*4+' tickets'),()=>{save.coat=i;persist();back()})
   b.disabled=!unlocked;b.style.borderColor=coats[i]
  })
@@ -202,8 +203,9 @@ function movingParts(){
   let u=(t*.68+j*.17)%1
   pillar(cos(j*4)*u,1.44+1.54*u-2.3*u*u,-2.15+sin(j*4)*u,.046,.069,ice,4)
  }
- for(let a of actors)robot(a.x,a.z,a.i,a.angle,t*8+a.i,a.walk)
- robot(player.x,player.z,-1,heading,stride,speed>.001)
+ if(typeof ambientStationRender==='function')ambientStationRender()
+ for(let a of actors)if(typeof drawStationHuman!=='function'||!drawStationHuman(a.x,a.z,a.i,a.angle,t*8+a.i,a.walk))robot(a.x,a.z,a.i,a.angle,t*8+a.i,a.walk)
+ if(typeof drawStationHuman!=='function'||!drawStationHuman(player.x,player.z,-1,heading,stride,speed>.001))robot(player.x,player.z,-1,heading,stride,speed>.001)
  rim(player.x,.055,player.z,.476,.036,ice,18)
  if(paths.length){
   for(let i=1;i<paths.length;i+=2)tile(paths[i].x,.058,paths[i].z,.088,.088,ice)

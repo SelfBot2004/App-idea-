@@ -9,7 +9,7 @@ with sync_playwright() as p:
  page.set_default_timeout(7000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
  # Software WebGL reconstruction during a cold navigation/reload can take longer
  # than ordinary UI actions on a contended CI runner. Bound navigation separately.
- page.set_default_navigation_timeout(25000)
+ page.set_default_navigation_timeout(90000)
  page.goto(Path('assets/index.html').resolve().as_uri());page.wait_for_function('typeof fixedScene!=="undefined" && fixedScene && hits.length>0')
  assert page.evaluate('!!gl')
  # Actual on-air menu > archive > original long-running episode, then sequential replay of a long meeting.
@@ -37,7 +37,12 @@ with sync_playwright() as p:
  page.evaluate('talk(0)');assert 'speaking stick' in page.locator('section p').first.inner_text();page.tap('#close')
  page.evaluate('talk(0)');assert 'kettle' in page.locator('section p').first.inner_text();page.tap('#close')
  page.evaluate('talk(0)');assert 'fill every silence' in page.locator('section p').first.inner_text();page.tap('#close')
- page.reload();page.wait_for_function('save.talks[0]===3');page.evaluate('talk(0)');assert 'knocking' in page.locator('section p').first.inner_text();page.tap('#close')
+ page.reload();page.wait_for_function('save.talks[0]===3',timeout=60000)
+ # The fourth conversation now deliberately uses the UK phase-aware reusable
+ # bank. Prove persisted progress, actual current authored phase line and
+ # increment rather than expecting the pre-1.0 fixed fourth catchphrase.
+ expected=page.evaluate("()=>{const context=NightLife.context(lifeState,0,Date.now(),area),line=StationChatter.pick(0,3,context);if(!StationChatter.pools[context.phase].includes(line))throw Error('invalid phase line');talk(0);return line}")
+ assert page.locator('section p').first.inner_text()==expected and page.evaluate('save.talks[0]===4');page.tap('#close')
  # Sound Booth shows new compatible recording IDs, old aliases retained, assets do not require external content.
  page.wait_for_function('typeof db!=="undefined" && !!db');page.evaluate('booth()')
  assert page.locator('details').count()==page.evaluate('Object.keys(scripts).length')

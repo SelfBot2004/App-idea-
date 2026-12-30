@@ -51,7 +51,7 @@ with sync_playwright() as pw:
  featured=['mario','sonic','pokemon','pacman','zelda','streetfighter','donkeykong','kirby']
  ok(ids(p)==featured,'exact eight bank-0 local IDs')
  ok(p.evaluate('JSON.stringify(powerJunctionLanes.map(q=>q.id))===JSON.stringify(points.filter(p=>p.romId).map(p=>p.romId))'),'lanes use exactly the existing current point IDs')
- ok(p.evaluate("powerJunctionLanes.every(q=>q.x===powerSocketXs[q.slot]&&q.path[0][0]===q.x&&q.path[0][1]===-2.22&&q.path[4][1]===.4)"),'approach geometry anchored to socket and central cable lane')
+ ok(p.evaluate("powerJunctionLanes.every(q=>q.x===powerSocketAnchors[q.slot].x&&q.z===powerSocketAnchors[q.slot].z&&Math.abs(q.path[0][0]-(q.x+q.guestForward.x*.38))<1e-6&&q.path[0][1]===q.z&&Math.abs(q.path[4][0])===.9)"),'approach geometry anchored to actual opposed socket and central cable lane')
  # Sweep more than 10 minutes, at 250 ms per point, across both travel directions.
  stats=p.evaluate("""()=>{
   let samples=0,ids=new Set(),stages=new Set(),max=0;
@@ -82,7 +82,7 @@ with sync_playwright() as pw:
  hit=p.evaluate("""()=>{for(let h of hits.filter(h=>h[4].romId==='zelda'||h[4].romId==='pacman')){
   for(let i of [.25,.5,.75])for(let j of [.25,.5,.75]){
    const u=h[0]+(h[2]-h[0])*i,v=h[1]+(h[3]-h[1])*j;
-   const top=hits.findLast(q=>u>=q[0]&&u<=q[2]&&v>=q[1]&&v<=q[3]);
+   const top=hitPick(u,v);
    if(top?.[4]===h[4]&&document.elementFromPoint(u/ratio,v/ratio)===glass)return {x:u/ratio,y:v/ratio,id:h[4].romId};
   }
  }return null}""")

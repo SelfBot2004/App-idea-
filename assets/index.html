@@ -70,16 +70,26 @@ section canvas{display:block;margin:0 auto 8px;image-rendering:pixelated}
 }
 @media(prefers-reduced-motion:reduce){#fade{animation:none}}
 
-</style><link rel="stylesheet" href="dialogue_skin.css"><link rel="stylesheet" href="vault_skin.css"><link rel="stylesheet" href="passport.css"><link rel="stylesheet" href="guest_agenda.css"><link rel="stylesheet" href="guest_gallery.css"><link rel="stylesheet" href="diagnostics.css"></head>
+</style><link rel="stylesheet" href="dialogue_skin.css"><link rel="stylesheet" href="vault_skin.css"><link rel="stylesheet" href="passport.css"><link rel="stylesheet" href="guest_agenda.css"><link rel="stylesheet" href="arcade_challenges.css"><link rel="stylesheet" href="guest_gallery.css"><link rel="stylesheet" href="diagnostics.css"><link rel="stylesheet" href="discovery.css"><link rel="stylesheet" href="game_ui.css"></head>
 <body>
 <canvas id="world"></canvas><canvas id="glass"></canvas><div id="fade"></div>
-<header><strong><b>NIGHTSHIFT</b><span id="where">Power Junction</span><span id="clock"></span></strong>
-<div><button onclick="mapMenu()">Map</button><button onclick="eventsMenu()">What's on</button><button onclick="library()">Games</button><button onclick="apps()">Apps</button></div></header>
+<header>
+<strong class="v10-location">
+<span class="v10-place-mark" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 9v3m8-3v3m-6 4h4"/></svg></span>
+<span class="v10-place-copy"><b>NIGHTSHIFT</b><span id="where">Power Junction</span></span><span class="v10-clock-stack"><span id="clock"></span><span id="hudPhase"></span></span>
+<button class="v10-journal" aria-label="Night book" title="Night book" onclick="journal()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM13 8v2m0 4v2"/></svg><span id="hudTickets">0</span></button>
+</strong>
+<div class="v10-quick-nav" role="group" aria-label="Station quick actions">
+<button aria-label="Map" onclick="mapMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg><span>Map</span></button>
+<button aria-label="What's on" onclick="eventsMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17l-4 3V5h18v12H7zM7 9h10m-10 4h7"/></svg><span>What's on</span></button>
+<button aria-label="Games" onclick="library()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="17" rx="2"/><rect x="8" y="6" width="8" height="6" rx="1"/><path d="M8 16h3m-1.5-1.5v3M15 16h1"/></svg><span>Games</span></button>
+<button aria-label="Apps" onclick="apps()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 17h6m-3-3v6"/></svg><span>Apps</span></button>
+</div></header>
 <footer><div id="stick" aria-label="Walk"><div id="nub"></div></div>
-<div><button id="leave" hidden onclick="leaveArea()">Exit</button><button id="enter" class="go"></button></div></footer>
+<div class="v10-command-deck"><button id="leave" hidden onclick="leaveArea()">Exit</button><button id="enter" class="go" data-hint="TAP / INTERACT"></button></div></footer>
 <div id="toast" hidden></div>
 <dialog><button id="close" onclick="back()" aria-label="Close">×</button><section></section></dialog>
-<script src="scripts.js"></script><script src="render.js"></script><script src="station.js"></script>
+<script src="uk_station_time.js"></script><script src="scripts.js"></script><script src="render.js"></script><script src="station.js"></script>
 <script src="decor.js"></script><script src="interiors.js"></script><script src="hub.js"></script><script src="curated_catalog.js"></script><script src="library.js"></script><script src="vault_ui.js"></script><script src="emulator_fallback.js"></script><script src="document_access.js"></script><script src="rom_sprite_ui.js"></script><script src="guest_portraits.js"></script><script src="guest_gallery.js"></script><script src="news.js"></script><script src="travel.js"></script>
-<script src="life_sim.js"></script><script src="life.js"></script><script src="events.js"></script><script src="dialogue.js"></script><script src="programmes.js"></script><script src="district_dialogue.js"></script><script src="guest_events.js"></script><script src="guest_audio.js"></script><script src="dialogue_skin.js"></script><script src="rail.js"></script><script src="service_puzzle.js"></script><script src="power_junction.js"></script><script src="guest_world.js"></script><script src="power_activities.js"></script><script src="passport.js"></script><script src="guest_agenda.js"></script><script src="diagnostics.js"></script><script src="play.js"></script>
+<script src="life_sim.js"></script><script src="life.js"></script><script src="character_art.js"></script><script src="ambient_station.js"></script><script src="events.js"></script><script src="dialogue.js"></script><script src="station_chatter.js"></script><script src="programmes.js"></script><script src="district_dialogue.js"></script><script src="gta_guests.js"></script><script src="gta_lounge_world.js"></script><script src="guest_events.js"></script><script src="guest_audio.js"></script><script src="dialogue_skin.js"></script><script src="rail.js"></script><script src="service_puzzle.js"></script><script src="power_junction.js"></script><script src="guest_world.js"></script><script src="power_activities.js"></script><script src="arcade_challenges.js"></script><script src="passport.js"></script><script src="guest_agenda.js"></script><script src="diagnostics.js"></script><script src="discovery.js"></script><script src="keepsake_exchange.js"></script><script src="game_ui.js"></script><script src="play.js"></script>
 </body></html>

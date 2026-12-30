@@ -14,7 +14,7 @@ places[9]={name:'Off-Duty Lounge',col:rose,action:'Night shift activities',x:-6.
 places[10]={name:'Newsreel Cinema',col:violet,action:'Original station newsreels',x:0,use:()=>powerRoomAction(10)}
 places[11]={name:'Maintenance Workshop',col:orange,action:'Signal and cable repair',x:6.4,use:()=>powerRoomAction(11)}
 let powerPage=0
-let area=8,player={x:0,z:1.25},paths=[],target=null,heading=0,stride=0,speed=0,t=0,near=null
+let area=8,player={x:0,z:8},paths=[],target=null,heading=0,stride=0,speed=0,t=0,near=null
 let points=[],walls=[],bounds,nav,actors=[],notifications=[],roms=[]
 let save={visits:[],coins:0,bests:0,coat:0,stamps:[],talks:{},quests:0,seen:[],pins:[],collected:[],zoom:0}
 try{Object.assign(save,JSON.parse(localStorage.night2||'{}'))}catch{}
@@ -35,7 +35,11 @@ function point(x,z,name,action,col=ice,reach=1.4,sign=1.5){
 function layout(){
  points=[];walls=[]
  bounds=area<0?[-28,28,-3.35,6.25]:[-7.7,7.7,-4.75,5.5]
- if(area>=8){powerLayout();buildGrid();return}
+ if(area>=8){
+  if(!(typeof discoveryRoomLayout==='function'&&discoveryRoomLayout(area))){powerLayout();if(typeof discoveryAppendPoints==='function')discoveryAppendPoints(area)}
+  if(area===9&&typeof gtaLoungeLayout==='function')gtaLoungeLayout()
+  buildGrid();return
+ }
  if(area===7){
   bounds=[-7.4,7.4,-1.4,2.89]
   point(0,2.64,'Arrive',arrive,cream,.96,.21)
@@ -139,22 +143,25 @@ function walkTo(p,activate=true){
  if(!paths.length){note('Try the other side');target=null}
 }
 function travel(next,arrival=null){
+ if(typeof discoveryPermitTravel==='function'&&!discoveryPermitTravel(next))return false
  if(dlg.open)back()
  let old=area;journey=null;$('#leave').textContent='Exit';area=next;halt();release()
- if(area===8)player={x:old>8?places[old].x:0,z:old>8?2.7:1.25}
+ if(area===8)player=powerJunctionSpawn(old)
  else if(area<0)player={x:arrival??(old>=8?26.3:places[old]?.x??0),z:old>=8?1.2:-2.14}
  else player={x:0,z:3.36}
+ if(typeof discoveryArrival==='function'){const landing=discoveryArrival(old,next);if(landing)player=landing}
  heading=area<0||area===8?0:pi
  layout();bake();camera(1);populate()
  $('#where').textContent=next<0?'Central':places[next].name
  $('#leave').hidden=next<0
- $('#leave').textContent=next===8?'Community':next>8?'Junction':'Exit'
+ $('#leave').textContent=next===12?'Workshop':next===8?'Community':next>8?'Junction':'Exit'
  $('#fade').animate([{opacity:.85},{opacity:0}],{duration:310})
  if(next>=0&&!save.visits.includes(next)){
   save.visits.push(next);award('room'+next,places[next].name+' discovered',2)
  }
 }
 function camera(blend){
+ if(typeof renderLargeHubCamera==='function'&&renderLargeHubCamera(blend))return
  const zoom=save.zoom
  const corridor=area<0||area===8
  view.back=(corridor?10.75:10.35)-zoom*1.25
@@ -163,9 +170,22 @@ function camera(blend){
  const x=corridor?player.x:player.x*.85,z=corridor?limit(player.z-.65,-1.85,3.22):limit(player.z-.71,-2.6,2.15)
  view.x+=(x-view.x)*blend;view.z+=(z-view.z)*blend
 }
+// Keep movement responsive during an ordinary slow frame without allowing a
+// long WebView stall to become one huge collision step. No wall tunnelling;
+// re-evaluate the true route, target, and doorway after every ≤50ms substep.
 function move(dt,dx,dz,run){
+ if(!Number.isFinite(dt)||dt<=0)return
+ const room=area
+ let left=Math.min(.2,dt)
+ while(left>1e-6){
+  const step=Math.min(.05,left);moveStep(step,dx,dz,run);left-=step
+  if(area!==room||(typeof dlg!=='undefined'&&dlg.open))break
+  if(Math.hypot(dx,dz)<=.13&&!paths.length&&!target)break
+ }
+}
+function moveStep(dt,dx,dz,run){
  let range=Math.hypot(dx,dz),p=player
- if(range>.13){halt();dx/=Math.max(1,range);dz/=Math.max(1,range)}
+ if(range>.13){halt();dx/=Math.max(1,range);dz/=Math.max(1,range);if(typeof renderScreenMove==='function')[dx,dz]=renderScreenMove(dx,dz)}
  else if(paths.length){
   let next=paths[0],d=dist(next,p)
   if(d<.035){p.x=next.x;p.z=next.z;paths.shift();return}
@@ -188,6 +208,7 @@ function move(dt,dx,dz,run){
 
 // Power Junction uses real linked cabinet IDs, not fabricated game destinations.
 function leaveArea(){
+ if(typeof discoveryWalkExit==='function'&&discoveryWalkExit())return
  if(journey){arrive();return}
  if(area>8)travel(8)
  else if(area===8)travel(-1,26.3)

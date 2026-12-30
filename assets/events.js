@@ -84,9 +84,9 @@ function favourites(edit=false){
 }
 function garden(){
  panel('Winter Garden')
- const today=new Date().toDateString()
+ const today=typeof StationUKClock!=='undefined'?StationUKClock.legacyDate():new Date().toDateString()
  if(save.collected.includes(today))return add('p','Your pressed flower is in the night book. A new one opens tomorrow.')
- const flower=['Moon iris','Glass poppy','Signal rose','Night phlox','Paper lily'][new Date().getDate()%5]
+ const flower=['Moon iris','Glass poppy','Signal rose','Night phlox','Paper lily'][(typeof StationUKClock!=='undefined'?StationUKClock.parts().day:new Date().getDate())%5]
  add('p','A '+flower.toLowerCase()+' has opened beside the fountain.')
  btn('Press flower',()=>{save.collected.push(today);award('flower'+today,flower+' collected',3);back()})
 }

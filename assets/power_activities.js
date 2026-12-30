@@ -4,6 +4,7 @@
 const PowerActivities=(()=>{
  const REWARDS=Object.freeze({darts:2,quiz:2,domino:2,cinema:2,workshop:3});
  function day(now=Date.now()){
+  if(typeof StationUKClock!=='undefined')return StationUKClock.dayKey(now);
   const d=new Date(now);return Number.isFinite(+d)?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):'1970-01-01';
  }
  function hash(text){let h=2166136261;for(const c of String(text).slice(0,256)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
@@ -168,7 +169,9 @@ function powerLounge(){
  btn('Darts · three-dart target',powerDarts).className='go';
  btn('Five-question pub quiz',powerQuiz);
  btn('Domino table chain',powerDomino);
+ if(typeof arcadeMenu==='function')btn('Arcade challenges',arcadeMenu);
  if(typeof guestMeetingsMenu==='function')btn('Meet visiting game characters',guestMeetingsMenu);
+ if(typeof gtaGuestMenu==='function')btn('GTA visiting guests · optional',gtaGuestMenu);
  if(typeof guestAgendaMenu==='function')btn('Guest timetable',()=>guestAgendaMenu());
  if(typeof appendDistrictSessions==='function')appendDistrictSessions(9);
 }

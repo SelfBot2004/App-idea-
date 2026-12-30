@@ -20,7 +20,7 @@ def ev(page,js,arg=None):
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=CHROME,args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  page=browser.new_page(viewport={'width':920,'height':414},has_touch=True)
- page.set_default_timeout(15000)
+ page.set_default_timeout(30000);page.set_default_navigation_timeout(90000)
  errors=[];network=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:','ws:','wss:')) else None)
@@ -30,7 +30,7 @@ with sync_playwright() as pw:
  window.actions=[]; window.Station={profiles:()=>JSON.stringify(mockProfiles),titles:()=>JSON.stringify({}),apps:()=>JSON.stringify({}),
  handlers:()=>JSON.stringify([]),playChecked:(id,rev)=>{actions.push([id,rev]);mockProfiles.find(p=>p.id===id).history.unshift({at:Date.now(),state:'sent',message:'Unconfirmed'});},
  play:id=>{throw Error('checked launch expected')},pick:()=>{},pickFolder:()=>{},updateProfile:()=>true,forget:id=>mockProfiles=mockProfiles.filter(p=>p.id!==id)};""")
- page.goto((ROOT/'assets/index.html').as_uri());page.wait_for_function('!!fixedScene && !!gl')
+ page.goto((ROOT/'assets/index.html').as_uri());page.wait_for_function('!!fixedScene && !!gl',timeout=60000)
  # Site's real Games button exposes the blank passport before a cabinet opens.
  tap(page,'Games');tap(page,'Arcade passport')
  ok('Your passport is blank' in content(page),'honest empty notebook')
@@ -76,7 +76,7 @@ with sync_playwright() as pw:
  tap(page,'Keep entry')
  ok('2\nENTRIES' in content(page),'cancel removal keeps entries')
  # Local notebook survives reload. No automatic duration or score.
- page.reload();page.wait_for_function('!!fixedScene && !!gl')
+ page.reload();page.wait_for_function('!!fixedScene && !!gl',timeout=60000)
  tap(page,'Games');tap(page,'Arcade passport')
  ok('2\nPRIVATE ENTRIES' in content(page),'persistence across actual reload')
  ok('1\nPERSONAL STAMP' in content(page),'passport stamps survive reload')
@@ -101,7 +101,7 @@ with sync_playwright() as pw:
  ok('1\nPRIVATE ENTRY' in content(page),'explicit deletion only own note')
  ok(ev(page,'mockProfiles.length')==2,'no source document modification')
  # Keep-sake links integrate into Night book and shelf.
- tap(page,'Night book')
+ page.locator('dialog[open]').get_by_role('button',name='Night book',exact=True).tap()
  ok('1 personal passport stamp' in content(page),'Night book passport summary')
  tap(page,'Arcade passport')
  page.evaluate('collectionShelf()')

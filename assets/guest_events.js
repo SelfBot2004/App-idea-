@@ -536,6 +536,7 @@ const guestScenes=Object.freeze([
   ["Jessie","Can we at least put a nice title on the folder?"],
   ["Bowser","The closing committee. No exclamation marks necessary."],
   ["Dr. Robotnik","I can tolerate that. But if the folder ever needs a new cover, I have ideas."]],"choices":[["Make one straightforward amends",[["Kit","Name the specific thing you did, without rewriting the whole story to make yourself look better."],["Dr. Robotnik","I moved the sign without asking. I can offer to repair the torn corner as agreed."],["Tess","And if someone prefers another way to repair it, listen to them."],["Jessie","I will not turn the apology into another speech about how important I am."],["Bowser","We can give people the room to accept or decline an offer."],["James","One useful repair is enough for a first step. We do not need the whole lounge to applaud."]]],["Set a boundary without making someone the enemy",[["Kit","Explain what you can offer and what you would rather not do tonight."],["Bowser","I can sit at the table without making every visit into a challenge. If I want a challenge later, I can choose one then."],["Jessie","If somebody declines my idea, I can accept the answer instead of asking again until they agree."],["Dr. Robotnik","I can keep a spare plan in the folder. It does not have to be imposed on the workshop."],["Mica","The visitor is allowed to choose their own evening, and so are you."],["James","Then the committee can finish quietly, with room for us to do it better next time."]]]]}
+,...((typeof gtaGuestScenes!=='undefined')?gtaGuestScenes:[])
 ].map(q=>Object.freeze(q)))
 const guestSpeakerGroup=Object.freeze({'Mario':'mario','Sonic':'sonic','Pikachu':'pokemon','Pac-Man':'pacman','Link':'zelda','Ryu':'streetfighter','Donkey Kong':'donkeykong','Kirby':'kirby','X':'megaman','Wario':'warioware','Huang Lee':'gta','Victor Vance':'gta','Professor Oak':'pokemon','Brock':'pokemon','Misty':'pokemon','Luigi':'mario','Yoshi':'mario','Tails':'sonic','Diddy Kong':'donkeykong','Bowser':'mario','Dr. Robotnik':'sonic','Jessie':'pokemon','James':'pokemon'})
 function guestActiveCabinets(){
@@ -547,6 +548,7 @@ function guestActiveCabinets(){
   if(!Array.isArray(entry)||typeof entry[0]!=='string'||seen.has(entry[0]))continue
   const p=profileFor(entry[0]);if(!p||p.id!==entry[0]||p.readable!==true||typeof p.grantRevision!=='string'||!p.grantRevision)continue
   const hit=curatedFileMatch(p),row=curatedMatch(p);if(!hit||!Number.isSafeInteger(p.size)||p.size<=0||p.size!==hit.file.size||!row||row.id!==hit.group.id||!guestGroups.includes(row.id))continue
+  if(row.id==='gta'&&(typeof GTAGuest==='undefined'||!GTAGuest.match(p)))continue
   seen.add(p.id);result.push({profile:p,row,title:curatedTitleName(p)})
  }
  return result
@@ -624,6 +626,7 @@ function guestMeetingsMenu(preferredId=null){
  panel('Guest meetings')
  add('p','Original fictional fan-written conversations with visitors from your active curated local cabinets. No bundled official recordings or game images; an explicitly verified local sprite may appear. No emulator results. Nothing happens inside the games.')
  const matches=guestActiveCabinets(),scenes=guestAvailableScenes(preferredId)
+ if(preferredId&&matches.some(c=>c.profile.id===preferredId&&c.row.id==='gta'))add('p','Optional Lounge visitors are original artistic 3D wardrobe interpretations, not official game models or verified likenesses. Fictional captions are separate from any user-assigned local media.')
  if(typeof guestAudioManager==='function')btn('Manage saved guest audio',guestAudioManager)
  if(preferredId&&!matches.some(c=>c.profile.id===preferredId)){add('p','That cabinet is not currently linked, readable and active.');btn('All guest meetings',()=>guestMeetingsMenu());btn('Game vault',library);return}
  if(!scenes.length){add('p','No suitable active curated cabinet yet. Link and activate a matching game from your own local files.');btn('Game vault',library);return}
@@ -656,6 +659,7 @@ function guestStoryDetails(id,preferredId=null){
  add('p',Object.values(cabins).map(c=>c.title).join(' + '))
  add('p',scene.lines.length+' captions · '+guestTime(guestDuration(scene))+' paced base scene'+(scene.choices.length?' · optional branching advice ending':''))
  add('p','Fan-written captions; only your explicitly verified local sprite may accompany them. Character actions are imagined; no external game progress or official voice is claimed.')
+ if(scene.groups.includes('gta'))add('p','Fictional PSP visitor; text-only by default. Exact filename and recorded size/permission match; ISO contents and opening are not verified. Any separately assigned local media remains user-supplied, not authenticated official art or voice.')
  if(scene.guide)add('p','Optional beginner guide for this exact game. General tips appear in fictional station dialogue; nothing here reads or changes your game, save or emulator controls.')
  const detailFrozen=guestFreezeCabinets(cabins),detailToken=token
  function launch(mode,start=0){if(dlg.open&&token===detailToken)guestStartStory(id,mode,preferredId,start,detailFrozen)}

@@ -3,21 +3,36 @@
 // Visual wiring is fantasy arcade architecture, not real electrical instructions.
 const powerRoomNames=Object.freeze(['Power Junction','Off-Duty Lounge','Newsreel Cinema','Maintenance Workshop']);
 const powerRoomTones=Object.freeze(['#8dffdc','#ffbd86','#d2b5ff','#8bd7ff']);
-const powerSocketXs=Object.freeze([-8.4,-6,-3.6,-1.2,1.2,3.6,6,8.4]);
+// Longitudinal interchange: 18 × 34 m of walking area, two active banks facing inward.
+const powerJunctionBounds=Object.freeze([-9,9,-17,17]);
+const powerSocketAnchors=Object.freeze([-1,1].flatMap(side=>[-12,-4,4,12].map(z=>Object.freeze({x:side*8.25,z,side,guestForward:Object.freeze({x:-side,z:0})}))));
+const powerVenueAnchors=Object.freeze({9:{x:-8.25,z:16.15,side:-1},10:{x:8.25,z:16.15,side:1},11:{x:4.8,z:-16.3,end:-1}});
+const powerUtilityAnchors=Object.freeze({community:{x:-4.8,z:-16.3,end:-1},bank:{x:0,z:-16.3,end:-1}});
+const powerFurniture=Object.freeze([
+ {kind:'bench',x:-6.85,z:-8,w:1.04,d:3.2,facing:1},{kind:'plant',x:-6.6,z:-5.95,w:1.12,d:1.12},
+ {kind:'bench',x:6.85,z:8,w:1.04,d:3.2,facing:-1},{kind:'plant',x:6.6,z:5.95,w:1.12,d:1.12},
+ {kind:'bench',x:-6.85,z:8,w:1.04,d:3.2,facing:1},{kind:'plant',x:-6.6,z:10.15,w:1.12,d:1.12},
+ {kind:'bench',x:6.85,z:-8,w:1.04,d:3.2,facing:-1},{kind:'plant',x:6.6,z:-10.15,w:1.12,d:1.12},
+ {kind:'kiosk',x:-6.4,z:0,w:1.55,d:2.24,facing:1},{kind:'kiosk',x:6.4,z:0,w:1.55,d:2.24,facing:-1}
+]);
+function powerDoorFace(a){const x=a.side*9.40,z=a.z;return [[x,.08,z-2.4],[x,.08,z+2.4],[x,6.15,z-2.4],[x,6.15,z+2.4]]}
+function powerEndDoorFace(a){if(a.side){const x=a.side*9.40,z=a.z;return [[x,.08,z-1.63],[x,.08,z+1.63],[x,4.55,z-1.63],[x,4.55,z+1.63]]}const z=a.end*17.55,x=a.x;return [[x-1.63,.08,z],[x+1.63,.08,z],[x-1.63,4.55,z],[x+1.63,4.55,z]]}
+function powerJunctionSpawn(from){
+ const a=powerVenueAnchors[from];
+ return a?(a.side?{x:a.x-a.side*1.5,z:a.z}:{x:a.x,z:a.z-a.end*1.5}):{x:0,z:8}
+}
 // Lane state is regenerated on the same layout refresh as the exact cabinet IDs.
 // No ambient passenger can launch a game, change a save or intercept a hit target.
 let powerJunctionLanes=[];
 const powerJunctionReducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function powerLinkedColour(entry,slot){return powerCuratedColor(entry)||powerRoomTones[(slot%3)+1]}
 function powerLane(entry,slot){
- const x=powerSocketXs[slot],id=entry[0],seed=powerCuratedHash(id),side=seed&1?1:-1;
- const bend=.24+((seed>>>3)%4)*.075,join=x+side*bend;
- const path=[[x,-2.22],[x,-1.88],[join,-1.40],[join,-.38],[x,.40]];
- const outbound=[[-9.75,1.65],[-9.45,.40],[x,.40],[join,-.38],[join,-1.40],[x,-1.83]],
-  inbound=[[x,-1.83],[join,-1.40],[join,-.38],[x,1.05],[-9.45,1.05],[-9.75,1.65]];
- return {id,slot,x,join,seed,colour:powerLinkedColour(entry,slot),path,
-  // One alternate return lane separates traffic directions. The tiny couriers
-  // render below main residents and have neither physics nor hit markers.
+ const a=powerSocketAnchors[slot],{x,z,side}=a,id=entry[0],seed=powerCuratedHash(id),sign=seed&1?1:-1;
+ const bend=.24+((seed>>>3)%4)*.075,join=z+sign*bend;
+ const path=[[x-side*.38,z],[x-side*.72,z],[side*5.6,join],[side*3.25,join],[side*.9,z]];
+ const outbound=[[.9,-16.45],[.9,z],[side*3.25,join],[side*5.6,join],[x-side*.77,z]],
+ inbound=[[x-side*.77,z],[side*5.6,join],[side*3.25,join],[-.9,z],[-.9,-16.45]];
+ return {id,slot,x,z,socketZ:z,guestForward:a.guestForward,side,join,seed,colour:powerLinkedColour(entry,slot),path,
   outbound,inbound,pathLength:powerPathLength(path),outLength:powerPathLength(outbound),inLength:powerPathLength(inbound)};
 }
 // Animated travel sampled by distance, not frame count: bounded constant-speed
@@ -50,7 +65,7 @@ function powerTrafficAt(seconds,lanes=powerJunctionLanes){
   const stage=phase<outTime?'outbound':phase<outTime+arrivalPause?'at socket':phase<outTime+arrivalPause+backTime?'inbound':'offscreen';
   if(stage==='offscreen')continue;
   const travelling=stage!=='at socket',p=stage==='outbound'?powerPathSample(lane.outbound,phase*speed):
-   stage==='inbound'?powerPathSample(lane.inbound,(phase-outTime-arrivalPause)*speed):{x:lane.x,z:-1.83,angle:pi};
+   stage==='inbound'?powerPathSample(lane.inbound,(phase-outTime-arrivalPause)*speed):{x:lane.x+lane.guestForward.x*.77,z:lane.z,angle:lane.side*pi/2};
   couriers.push({...p,id:lane.id,slot:lane.slot,colour:lane.colour,index:i,travelling,stage})
  }
  return couriers
@@ -63,19 +78,27 @@ function powerEntries(){
 function powerLayout(){
  powerJunctionLanes=[];
  if(area===8){
-  bounds=[-10.2,10.2,-3.1,4.5];
+  bounds=powerJunctionBounds.slice();
   const entries=powerEntries();
-  powerSocketXs.forEach((x,i)=>{
-   const e=entries[i];
-   if(e){const [id,name]=e;const lane=powerLane(e,i);powerJunctionLanes.push(lane);point(x,-2.6,name,()=>enterPowerSocket(id,name),lane.colour,1.0,1.28);points.at(-1).romId=id}
-   else point(x,-2.6,'Link game',library,'#b6b8cd',.97,1.28);
-   points.at(-1).socketSlot=i;
+  powerSocketAnchors.forEach((a,i)=>{
+   const e=entries[i],{x,z}=a;
+   if(e){const [id,name]=e;const lane=powerLane(e,i);powerJunctionLanes.push(lane);point(x,z,name,()=>enterPowerSocket(id,name),lane.colour,1.0,1.28);points.at(-1).romId=id}
+   else point(x,z,'Link game',library,'#b6b8cd',.97,1.28);
+   Object.assign(points.at(-1),{socketSlot:i,doorFace:powerDoorFace(a),guestForward:a.guestForward});
   });
-  point(-9.2,1.0,'Community',()=>travel(-1,26.3),sky,1.12,.62);points.at(-1).venueId=-1;
-  point(9.2,1.0,'Next bank',powerBankNext,cream,1.12,.62);
+  const community=powerUtilityAnchors.community,bank=powerUtilityAnchors.bank;
+  point(community.x,community.z,'Community',()=>travel(-1,26.3),sky,1.12,.62);
+  Object.assign(points.at(-1),{venueId:-1,doorFace:powerEndDoorFace(community)});
+  point(bank.x,bank.z,'Next bank',powerBankNext,cream,1.12,.62);
+  points.at(-1).doorFace=powerEndDoorFace(bank);
   for(let i=1;i<=3;i++){
-   point(-6.4+(i-1)*6.4,3.5,powerRoomNames[i],()=>travel(i+8),powerRoomTones[i],1.15,.55);points.at(-1).venueId=i+8;
+   const a=powerVenueAnchors[i+8];
+   point(a.x,a.z,powerRoomNames[i],()=>travel(i+8),powerRoomTones[i],1.15,.55);
+   Object.assign(points.at(-1),{venueId:i+8,doorFace:powerEndDoorFace(a)});
   }
+  // Collision footprints are exactly the visible seating and planter bounds;
+  // the wide main rail, two side aisles and south cross-aisle stay clear.
+  for(const f of powerFurniture)wall(f.x,f.z,f.w,f.d);
   return;
  }
  bounds=[-7.8,7.8,-4.65,5.1];
@@ -86,6 +109,7 @@ function powerLayout(){
  if(area===9){
   wall(0,-3.3,6.8,1.04);
   for(let s of [-1,1]){wall(s*5.1,-.5,2.72,2.5);wall(s*5.85,2.65,2.12,.72)}
+  if(typeof arcadeLoungeLayout==='function')arcadeLoungeLayout();
  }else if(area===10){
   for(let s of [-1,1])for(let z of [-2.05,-.38,1.23])wall(s*3.15,z,3.42,.82);
  }else if(area===11){
@@ -161,56 +185,159 @@ function powerIcon(x,y,z,i,col){
   arch(x-.28,y,z+.012,.04,.12,col,0,tau,12);
  }
 }
+// Junction-only solid chamfer and hollow bevel. The large casing and each
+// recess use a real front/back depth, not a flat menu-like rectangle.
+function powerChamferLoop(x,y,z,w,h,c){
+ const a=w*.5,b=h*.5;const r=Math.min(c,a*.8,b*.8);
+ return [[x-a+r,y-b,z],[x+a-r,y-b,z],[x+a,y-b+r,z],[x+a,y+b-r,z],
+  [x+a-r,y+b,z],[x-a+r,y+b,z],[x-a,y+b-r,z],[x-a,y-b+r,z]]
+}
+function powerSolidPanel(x,y,z,w,h,c,depth,face,edge){
+ const front=powerChamferLoop(x,y,z,w,h,c),back=powerChamferLoop(x,y,z-depth,w+.04,h+.04,c+.02);
+ for(let i=0;i<front.length;i++){
+  const j=(i+1)%front.length;
+  quad(back[i],back[j],front[j],front[i],edge,i===4?1.18:i===0?.68:.86);
+  vertex([x,y,z],face,.98);vertex(front[i],face,i>=4?.97:1.02);vertex(front[j],face,j>=4?.97:1.02)
+ }
+}
+function powerRecessFrame(x,y,z,w,h,iw,ih,c,depth,col){
+ const outer=powerChamferLoop(x,y,z,w,h,c),inner=powerChamferLoop(x,y,z-depth,iw,ih,c*.6);
+ for(let i=0;i<outer.length;i++){
+  const j=(i+1)%outer.length;
+  quad(outer[i],outer[j],inner[j],inner[i],col,i===0?1.09:i===4?.66:i===2||i===6?.82:.93)
+ }
+}
+function powerFastener(x,y,z,col='#b8aa8c'){
+ // Tiny bolts are fan polygons, not heavyweight rings or degenerate quads.
+ for(const [radius,depth,colour,n] of [[.036,z,'#303b49',8],[.024,z+.002,col,6]]){
+  for(let i=0;i<n;i++){
+   const a=i*tau/n,b=(i+1)*tau/n;
+   vertex([x,y,depth],colour,1);vertex([x+cos(a)*radius,y+sin(a)*radius,depth],colour,1);
+   vertex([x+cos(b)*radius,y+sin(b)*radius,depth],colour,1)
+  }
+ }
+ rect(x,y-.006,z+.004,.046,.012,'#536272')
+}
 function powerPortal(x,z,i){
  const c=powerRoomTones[i+1];
- // Flush platform art avoids camera-blocking foreground doors.
- tile(x,.021,z,2.9,.98,navy);tile(x,.025,z,2.76,.87,'#4b4d69');
- tile(x,.029,z-.37,2.7,.071,c);tile(x,.03,z+.37,2.7,.073,c);
- for(let dx of [-1.19,1.19])tile(x+dx,.033,z,.09,.72,c);
- for(let j=0;j<3;j++)tile(x+(j-1)*.27,.032,z,.13,.33,c);
- // Raised nameplate at room side of portal, under waist height, not a collision.
- rect(x,.125,z-.48,2.62,.23,navy);
- label(x,.25,z-.47,powerRoomNames[i+1].toUpperCase(),c,.105,2.48,'900');
-}
-function powerSocket(x,i,entry){
- const theme=powerCuratedProfile(entry),col=entry?(theme?.colour||powerRoomTones[(i%3)+1]):'#b8b8cd',z=-3.98;
- // Massive wall socket section. All socket pieces sit behind the walkable boundary.
- block(x,.16,z-.13,2.16,3.08,.54,'#b6b4b4');
- block(x,.21,z+.16,1.98,2.61,.25,'#55596e');
- block(x,.29,z+.285,1.80,2.34,.105,'#d8d6c8');
- arch(x,1.52,z+.352,0,.82,'#b4b6b4',0,tau,28);
- arch(x,1.52,z+.359,.75,.074,col,0,tau,28);
- // Stylized three-pin motif (not a functional outlet).
- if(!entry){
-  rect(x,1.94,z+.369,.27,.48,navy);
-  for(let s of [-1,1]){
-   rect(x+s*.36,1.08,z+.369,.40,.235,navy);
-   rect(x+s*.36,1.095,z+.375,.30,.12,'#272e43');
-  }
-  rect(x,1.97,z+.375,.16,.34,'#303649');
- }else if(theme){
-  powerCuratedMachine(x,z,theme);
- }else{
-  block(x,.90,z+.40,1.09,1.18,.35,navy);
-  block(x,1.0,z+.60,.92,.99,.11,col);
-  rect(x,1.1,z+.663,.78,.72,'#262e42');
-  rect(x,1.67,z+.67,.61,.075,col);
-  for(let j=0;j<3;j++)rect(x+(j-1)*.17,1.25,z+.671,.085,.12,j%2?cream:col);
-  block(x,2.04,z+.49,.35,.22,.28,navy);
-  powerTube([[x,2.22,z+.49],[x,2.53,z+.45],[x,2.78,z+.24],[x+.26,3.05,z-.02],[x+.72,3.16,z-.22]],.14,'#22293c',10);
+ // A flush transit threshold: dark recess, brushed metal rails and an
+ // overhead-view chevron, not a raised floor button or collision.
+ tile(x,.021,z,3.28,1.16,'#101b2a');
+ tile(x,.023,z,3.14,1.04,'#7a7164');
+ tile(x,.026,z,3.00,.90,'#263647');
+ for(let dz of [-.43,.43])tile(x,.030,z+dz,2.96,.058,c);
+ for(let side of [-1,1]){
+  tile(x+side*1.45,.033,z,.065,.78,c);
+  for(let j=-2;j<=2;j++)tile(x+side*1.24,.035,z+j*.149,.18,.041,'#8e9388')
  }
- // Numbered port, status strip, trim, screws and actual linked label.
- rect(x,2.77,z+.35,1.91,.28,navy);
- label(x,2.91,z+.365,'PORT '+String((Math.max(0,powerPage)*8)+i+1).padStart(2,'0'),cream,.137,1.77,'800');
- rect(x,.40,z+.363,1.63,.21,navy);
- label(x,.505,z+.375,entry?(theme?'LINKED • '+theme.system:'LINKED GAME'):'EMPTY • LINK GAME',entry?ice:'#c1b9d2',.10,1.53,'750');
- const name=entry?String(entry[1]):'VACANT';
- if(theme){powerCuratedNameplate(x,z,theme,name);powerCuratedPlatform(x,theme)}
- else{rect(x,3.255,z+.085,2.12,.35,navy);
- label(x,3.43,z+.094,name.length>14?name.slice(0,13)+'…':name,entry?col:cream,.245,2.04,'900');}
- for(let s of [-1,1])for(let y of [.44,2.55]){arch(x+s*.79,y,z+.366,0,.054,'#5b5969',0,tau,10);rect(x+s*.79,y-.012,z+.368,.073,.024,'#dbd3bc')}
- block(x,3.14,z-.04,2.17,.13,.37,navy);
- rect(x,3.18,z+.162,1.98,.053,col);
+ for(let j=-1;j<=1;j++){
+  const a=x+j*.34;
+  quad([a-.105,.037,z-.15],[a+.105,.037,z-.15],[a+.105,.037,z+.02],[a-.105,.037,z+.02],c);
+ }
+ // Original curb-side architectural sign is within the previous sign volume.
+ const dz=z-.53;
+ powerSolidPanel(x,.204,dz,2.97,.34,.055,.08,'#202c3e','#7a6e5e');
+ rect(x,.100,dz+.003,2.79,.035,c);
+ label(x,.257,dz+.011,powerRoomNames[i+1].toUpperCase(),c,.115,2.80,'850');
+}
+function powerDoorEmblem(x,y,z,theme,col){
+ // Original abstract window medallions, not copied franchise artwork.
+ arch(x,y,z,0,.52,'#101d2c',0,tau,24);
+ arch(x,y,z+.003,.445,.056,col,0,tau,24);
+ const k=theme?.motif??-1;
+ if(k===0||k===3||k===6){
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+   if(k===3&&(i+j)%2!==0)continue;
+   rect(x+i*.23,y+j*.20-.065,z+.011,.135,.13,col)
+  }
+ }else if(k===1){
+  for(let j=-1;j<=1;j++){
+   const a=x+j*.22;quad([a-.11,y-.23,z+.011],[a+.02,y-.23,z+.011],[a+.15,y+.23,z+.011],[a+.02,y+.23,z+.011],col)
+  }
+ }else if(k===2||k===4){
+  arch(x,y,z+.011,.285,.055,col,0,tau,20);arch(x,y,z+.013,0,.10,cream,0,tau,12);
+  for(let j=0;j<6;j++)rect(x+.265*cos(j*tau/6),y+.265*sin(j*tau/6)-.032,z+.013,.065,.065,cream)
+ }else if(k===5||k===7){
+  for(let side of [-1,1]){arch(x+side*.19,y,z+.011,.115,.055,col,0,tau,16);rect(x+side*.19,y-.10,z+.014,.028,.19,cream)}
+ }else if(k===8){
+  rect(x,y-.23,z+.011,.54,.46,col);
+  for(let j=-1;j<=1;j++)rect(x+j*.17,y-.215,z+.014,.032,.43,'#624b3e');
+  rect(x,y-.16,z+.015,.50,.065,cream);rect(x,y+.12,z+.015,.50,.065,cream)
+ }else if(k===9){
+  for(let j=0;j<3;j++)arch(x+.21*cos(j*tau/3),y+.21*sin(j*tau/3),z+.011,0,.085,col,0,tau,12);
+ }else{
+  rect(x,y-.12,z+.011,.30,.24,col)
+ }
+}
+// Local facade geometry is authored facing +z then rigidly rotated into actual
+// world door orientation. Only the new range of baked vertices/labels/lights
+// is transformed; no per-frame mesh copies, new draw calls or fake gate hits.
+function powerLocalFrame(x,z,angle,fn){
+ const vi=vertices.length,li=labels.length,gi=lights.length,c=cos(angle),q=sin(angle);
+ fn();
+ const t=(a,b)=>[x+a*c+b*q,z-a*q+b*c];
+ for(let i=vi;i<vertices.length;i+=6){const p=t(vertices[i],vertices[i+2]);vertices[i]=p[0];vertices[i+2]=p[1]}
+ for(let data of [labels.slice(li),lights.slice(gi)])for(let row of data){const p=t(row[0],row[2]);row[0]=p[0];row[2]=p[1]}
+}
+function powerArchLoop(r,y,z){const pts=[[-r,.09,z],[-r,y,z]];for(let i=1;i<=18;i++){let a=pi-i*pi/18;pts.push([r*cos(a),y+r*sin(a),z])}
+ pts.push([r,.09,z]);return pts}
+function powerArchReveal(ro,ri,yo,yi,z,back,col){
+ const a=powerArchLoop(ro,yo,z),b=powerArchLoop(ri,yi,back);
+ for(let j=0;j<a.length-1;j++)quad(a[j],a[j+1],b[j+1],b[j],col,j<2?.80:1);
+}
+function powerGrandPortal(a,i,entry){
+ const theme=powerCuratedProfile(entry),col=entry?(theme?.colour||powerRoomTones[(i%3)+1]):'#9ba5a6';
+ powerLocalFrame(a.side*9.40,a.z,-a.side*pi/2,()=>{
+  // Tall molded ceramic outlet casing, individually separated from its neighbors.
+  powerSolidPanel(0,3.68,-2.12,5.38,7.4,.42,.38,'#d5c9aa','#a99c80');
+  for(let s of [-1,1]){
+   powerSolidPanel(s*2.39,3.68,-.20,.55,7.40,.19,.76,'#e1d4b5','#ad9b77');
+   powerSolidPanel(s*2.30,.42,.05,.65,.82,.12,.54,'#b9a98a','#8b7e66');
+   rect(s*2.41,1.04,.07,.061,5.25,'#b4a684');
+   powerSolidPanel(s*2.37,6.59,.063,.50,.35,.10,.15,'#c6b390','#99876a');
+  }
+  powerSolidPanel(0,6.46,-.20,5.40,1.92,.24,.76,'#e0d3b5','#ad9978');
+  // A genuine arched reveal, full depth slope warmed by brass/bronze and
+  // continuous gold inner sill; not an image, not a textured flat app button.
+  powerArchReveal(2.20,2.04,3.20,3.20,.02,-.12,'#f0d5a1');
+  powerArchReveal(2.04,1.66,3.20,3.20,-.12,-1.35,'#c7a265');
+  powerArchReveal(1.66,1.51,3.20,3.20,-1.35,-1.71,'#8e7049');
+  powerArchReveal(1.51,1.47,3.20,3.20,-1.71,-1.73,'#e2be7f');
+  tile(0,.045,-.81,3.36,1.66,'#7e7360');
+  tile(0,.049,-.79,3.00,1.55,'#b19a75');
+  for(let s of [-1,1]){
+   rect(s*1.88,.42,-.10,.082,2.65,entry?col:'#8e8270');
+   for(let y of [.34,2.83])powerFastener(s*2.05,y,.033,'#d0b893');
+   // Tall actual doors recessed well behind the arch architrave.
+   powerSolidPanel(s*.72,1.73,-1.75,1.40,3.16,.09,.10,entry?'#665640':'#51483c','#99805a');
+   powerSolidPanel(s*.72,1.06,-1.717,1.16,1.50,.045,.03,'#796548','#bd9b61');
+   rect(s*.72,.46,-1.68,1.02,.045,'#d1ac6a');
+   rect(s*.14,1.30,-1.675,.075,.33,'#dbc69d');
+   rect(s*.045,.26,-1.66,.023,2.87,entry?col:'#ac946f');
+  }
+  // Golden transom with radial ribs, central abstract genre identity and status.
+  arch(0,3.20,-1.77,0,1.46,'#67533c',0,pi,24);
+  arch(0,3.20,-1.75,1.16,.22,'#b28c50',0,pi,24);
+  for(let j=1;j<6;j++){let th=j*pi/6;quad([0,3.2,-1.73],[.041,3.2,-1.73],[1.39*cos(th)+.041,3.2+1.39*sin(th),-1.73],[1.39*cos(th),3.2+1.39*sin(th),-1.73],'#d1ac6a')}
+  powerDoorEmblem(0,2.51,-1.67,theme,col);
+  powerSolidPanel(0,5.63,.05,4.15,.57,.13,.27,'#302a2c','#a98c5e');
+  rect(0,5.393,.054,3.88,.04,entry?col:'#8e8478');
+  let name=entry?String(theme?.name||entry[1]):'VACANT · LINK GAME';
+  label(0,5.74,.065,name.length>24?name.slice(0,23)+'…':name,'#ff8a70',.25,3.98,'900');
+  label(0,5.48,.065,'PORT '+String(powerPage*8+i+1).padStart(2,'0')+'  ·  '+(entry?(theme?.system||'LINKED'):'UNLINKED'),cream,.16,3.9,'800');
+  arch(0,6.80,.077,0,.33,'#8b7d65',0,tau,20);
+  arch(0,6.80,.082,0,.27,'#cfc09b',0,tau,20);
+  rect(0,6.773,.086,.40,.055,'#4e4c45');
+  for(let s of [-1,1]){
+   arch(s*.79,6.74,.08,0,.12,'#746b57',0,tau,12);
+   arch(s*.79,6.74,.085,0,.079,entry?(s<0?'#c99052':'#93d4b1'):'#817c6b',0,tau,12)
+  }
+  // Broad, flush station threshold at actual interaction point.
+  tile(0,.021,1.14,3.78,1.76,'#4b4b44');tile(0,.024,1.14,3.60,1.59,'#9c8b6f');tile(0,.026,1.14,3.39,1.39,'#384b52');
+  for(let j of [-1,1])tile(0,.030,1.14+j*.60,3.33,.055,entry?col:'#716f65');
+  light(0,3.0,-.32,1.22,'#ffd59b',.13);
+  if(entry)light(0,2.48,-1.64,.62,col,.11)
+ });
 }
 // Floor marks are baked once with the existing room. Each readable featured
 // cabinet receives a separate glowing approach, tied to its actual slot identity.
@@ -221,25 +348,21 @@ function powerRouteStrip(a,b,width,y,col){
 }
 function powerLiveLanes(){
  if(!powerJunctionLanes.length)return;
- // Two colour-coded inset rails: outbound and return, no raised objects.
- tile(0,.019,.40,20.0,.36,'#20293a');tile(0,.023,.40,20.0,.055,'#8294aa');
- tile(0,.018,1.05,20.0,.25,'#272b40');tile(0,.022,1.05,20.0,.036,'#68788e');
- const a=[-9.75,1.65],b=[-9.45,.40];
- powerRouteStrip(a,b,.25,.026,navy);powerRouteStrip(a,b,.053,.029,ice);
- for(let lane of powerJunctionLanes){
-  const {x,path,colour}=lane;
+ for(const x of [-.9,.9]){
+  tile(x,.019,0,.38,33.4,'#172536');tile(x,.021,0,.31,33.35,'#6d6c60');tile(x,.023,0,.22,33.30,'#304754');tile(x,.025,0,.045,33.25,'#90a9a0')
+ }
+ for(const lane of powerJunctionLanes){
+  const {path,colour}=lane;
   for(let j=1;j<path.length;j++){
-   powerRouteStrip(path[j-1],path[j],.31,.043,'#20293a');
-   powerRouteStrip(path[j-1],path[j],.072,.046,colour)
+   powerRouteStrip(path[j-1],path[j],.36,.042,'#111d2d');
+   powerRouteStrip(path[j-1],path[j],.29,.044,'#6f6d64');
+   powerRouteStrip(path[j-1],path[j],.21,.046,'#29394b');
+   powerRouteStrip(path[j-1],path[j],.060,.049,colour)
   }
-  // Original wayfinding chevrons: safe floor art beside the linked socket.
   for(let j=0;j<2;j++){
-   const z=-1.63+j*.31;
-   quad([x-.78,.047,z+.14],[x-.37,.047,z+.14],[x-.57,.047,z-.10],[x-.57,.047,z-.18],colour);
-   quad([x+.37,.047,z+.14],[x+.78,.047,z+.14],[x+.57,.047,z-.18],[x+.57,.047,z-.10],colour);
+   const x=lane.x+lane.guestForward.x*(1.05+j*.39),z=lane.z,d=lane.guestForward.x;
+   for(let k of [-1,1])quad([x+d*.14,.047,z+k*.78],[x+d*.14,.047,z+k*.37],[x-d*.10,.047,z+k*.57],[x-d*.18,.047,z+k*.57],colour)
   }
-  // Visible floor-facing link indicator, never a claim that the emulator runs.
-  rect(x,2.60,-3.596,.35,.065,'#203044');rect(x,2.612,-3.589,.31,.042,colour)
  }
 }
 function powerCourierMesh(a,seconds){
@@ -264,69 +387,193 @@ function powerJunctionMotion(seconds=t){
  // The renderer already has a bounded reusable moving buffer. At most eight
  // pulse strips and three couriers add a small amount of geometry in this room.
  for(const lane of powerJunctionLanes){
-  if(Math.abs(view.x-lane.x)>10.5)continue;
+  if(Math.abs(view.z-lane.z)>18)continue;
   const selected=target?.romId===lane.id||near?.romId===lane.id;
   const length=lane.pathLength;
   const phase=((seconds*.92+(lane.seed%17)*.3)%length+length)%length;
   const p=powerPathSample(lane.path,length-phase);
   tile(p.x,.057,p.z,.16,.19,selected?cream:lane.colour);
   if(selected){
-   rim(lane.x,.061,-2.6,.53,.052,lane.colour,16);
-   light(lane.x,1.55,-3.42,.68,lane.colour,.15)
+   rim(lane.x,.061,lane.z,.53,.052,lane.colour,16);
+   light(lane.x-lane.guestForward.x*.45,2.48,lane.z,.68,lane.colour,.15)
   }
  }
  for(const a of powerTrafficAt(seconds)){
   // Omit very distant geometry only; all route calculations remain the same.
-  if(Math.abs(view.x-a.x)>10.5)continue;
+  if(Math.abs(view.z-a.z)>18)continue;
   powerCourierMesh(a,seconds)
  }
 }
+function powerJunctionShell(){
+ // Terrazzo checkerwork and long longitudinal inlays. The shell extends beyond
+ // the exact walking bounds to house real recessed doors on all four walls.
+ tile(0,-.035,0,24.6,38.4,'#514a40');
+ for(let iz=0;iz<16;iz++)for(let ix=0;ix<10;ix++){
+  const x=-10.8+ix*2.4,z=-18+iz*2.4;
+  tile(x,0,z,2.375,2.375,['#a79c88','#b0a48f','#a39985','#aa9e89'][(iz*7+ix*3)%4]);
+  if((ix+iz)%2===0){tile(x-.55,.003,z+.41,.07,.055,'#c2b39c');tile(x+.51,.004,z-.47,.11,.065,'#877e70')}
+ }
+ tile(0,.010,0,4.7,34.75,'#b0a18c');
+ for(let s of [-1,1]){
+  tile(s*2.4,.014,0,.086,34.75,'#8d7655');tile(s*2.53,.016,0,.044,34.75,'#cfc098');
+  tile(s*8.95,.015,0,.08,34.8,'#756651');
+  // Dark masonry backing between individual cream outlet pillars.
+  block(s*12.10,0,0,.32,9.22,38.0,'#a79c83');
+  for(let z=-16;z<=16;z+=8){
+   block(s*10.9,0,z,.63,8.96,.35,'#6d6b60');
+   block(s*11.03,7.52,z,.76,1.52,.62,'#b8a88d');
+  }
+  // Ledges and regular clerestory windows on both long sides, over socket bays.
+  for(let z=-15.7;z<16;z+=3.94){
+   powerLocalFrame(s*11.90,z,-s*pi/2,()=>{
+    powerSolidPanel(0,8.12,0,3.12,1.82,.12,.18,'#66828a','#a68e6c');
+    powerSolidPanel(0,8.12,.023,2.78,1.50,.08,.05,'#afc8c4','#8b806b');
+    for(let x of [-.85,0,.85])rect(x,7.41,.03,.053,1.42,'#817b68');
+    rect(0,8.14,.031,2.77,.055,'#817b68')
+   })
+  }
+  block(s*11.42,7.13,0,.45,.27,37.4,'#aa9471');
+  block(s*11.46,9.08,0,.44,.19,37.4,'#84775f');
+ }
+ // North and south monumental end walls; window assembly above the end portals.
+ // The southern end is an intentional camera-side cutaway, as in a playable dollhouse.
+ for(let end of [-1])powerLocalFrame(0,end*19.05,end===1?pi:0,()=>{
+  block(0,0,-.32,24.4,9.15,.32,'#c7b99d');
+  for(let j of [-9,-4.5,0,4.5,9]){
+   block(j,0,-.056,.22,8.92,.24,'#a09276')
+  }
+  for(let x of [-8.5,-4.25,0,4.25,8.5]){
+   powerSolidPanel(x,7.02,.035,3.80,3.42,.13,.12,'#607c85','#b9a889');
+   powerSolidPanel(x,7.02,.075,3.44,3.06,.08,.05,'#a6c8c7','#8f8066');
+   for(let j of [-1.10,0,1.10])rect(x+j,5.52,.088,.055,3.0,'#8a7e64');
+   rect(x,6.98,.09,3.42,.067,'#8a7e64')
+  }
+  // Glazed northern gable closes the tall vault, rather than exposing a black
+  // void above the end wall. Each original sloped bay follows the real ribs.
+  const gable=[[-11.65,9.15],[-9.5,10.7],[-6.5,11.9],[-3.3,12.7],[0,12.95],[3.3,12.7],[6.5,11.9],[9.5,10.7],[11.65,9.15]];
+  for(let j=1;j<gable.length;j++){
+   const a=gable[j-1],b=gable[j],x0=a[0],x1=b[0];
+   quad([x0,9.12,-.015],[x1,9.12,-.015],[x1,b[1],-.015],[x0,a[1],-.015],'#ad9e81');
+   const l=x0+.15,r=x1-.15,ly=a[1]+(b[1]-a[1])*.15/(x1-x0)-.17,ry=b[1]-(b[1]-a[1])*.15/(x1-x0)-.17;
+   if(Math.min(ly,ry)>9.50){
+    quad([l,9.38,.007],[r,9.38,.007],[r,ry,.007],[l,ly,.007],'#93b9b9');
+    let m=(l+r)/2,mh=(ly+ry)/2;
+    rect(m,9.38,.018,.065,mh-9.38,'#84795f');
+    rect((l+r)/2,10.05,.021,r-l,.065,'#8d8168')
+   }
+  }
+ });
+ // Tall barrel vault ribs, structural mansard panels and slim hanging rail.
+ for(const z of [-19.2,-17,-11.34,-5.68,-.02,5.64,11.30,16.96]){
+  const roof=[[-11.9,8.9,z],[-9.5,10.7,z],[-6.5,11.9,z],[-3.3,12.7,z],[0,12.95,z],[3.3,12.7,z],[6.5,11.9,z],[9.5,10.7,z],[11.9,8.9,z]];
+  powerTube(roof,.19,'#a99b7e',8);
+  for(let j=1;j<roof.length;j++){
+   const p=roof[j-1],q=roof[j],end=z===-19.2?-17:z+5.68,a=[p[0],p[1]+.03,end],b=[q[0],q[1]+.03,end];
+   if(z<16.9)quad(p,q,b,a,j%2?'#aaa08a':'#b4a58d',.82)
+  }
+ }
+ for(let s of [-1,1]){
+  block(s*4.8,8.52,0,.27,.22,35.4,'#766d60');
+  for(let z=-15;z<=15;z+=5){
+   block(s*4.8,8.14,z,.15,.38,.16,'#8d7c63');
+   block(s*4.8,7.86,z,1.30,.18,.53,'#554b3d');
+   block(s*4.8,7.79,z,1.14,.08,.44,'#e7d1ac');
+   light(s*4.8,7.76,z,2.1,'#ffdfa5',.09)
+  }
+ }
+}
+function powerEndAccess(a,title,col){
+ powerLocalFrame(a.side?a.side*9.40:a.x,a.side?a.z:a.end*17.55,a.side?-a.side*pi/2:(a.end===1?pi:0),()=>{
+  powerSolidPanel(0,2.35,-1.18,3.58,4.70,.19,.29,'#c8b89b','#9c8866');
+  for(let s of [-1,1])powerSolidPanel(s*1.55,2.27,-.15,.49,4.55,.12,.70,'#e0cfad','#a99774');
+  powerSolidPanel(0,4.36,-.13,3.58,.70,.14,.72,'#d8c6a0','#aa9270');
+  powerArchReveal(1.46,1.18,2.83,2.83,.02,-.71,'#b99a67');
+  for(let s of [-1,1]){
+   powerSolidPanel(s*.565,1.50,-.76,1.10,2.85,.08,.08,'#394951','#7b7564');
+   rect(s*.565,.5,-.716,.94,1.20,'#293e4b');rect(s*.12,1.08,-.70,.07,.32,'#d2b18a')
+  }
+  arch(0,2.83,-.78,0,1.16,'#334954',0,pi,20);
+  arch(0,2.83,-.75,.94,.17,'#967e55',0,pi,20);
+  rect(0,.22,-.69,.044,2.54,col);
+  powerSolidPanel(0,4.57,.028,3.35,.49,.09,.18,'#302c30','#9b855f');
+  label(0,4.59,.041,title,'#ff9076',.185,3.20,'900');
+  tile(0,.025,1.20,3.16,1.67,'#3c4b52');tile(0,.028,1.20,3.02,1.52,'#978469');
+  tile(0,.030,1.20,2.85,1.37,'#465356');tile(0,.032,.57,2.75,.065,col);
+  light(0,3.08,-.22,1.05,'#ffcd8e',.12)
+ })
+}
+function powerConcourseBench(f){
+ const {x,z,w,d,facing}=f;
+ // Each solid bench's visible footprint stays inside its exact collision box.
+ for(let side of [-1,1]){
+  block(x+side*(w*.5-.24),.015,z,.26,.39,d-.13,'#756751');
+  block(x+side*(w*.5-.12),.37,z,.12,.30,d-.13,'#af966a');
+ }
+ block(x,.40,z,w-.055,.12,d-.05,'#946d49');
+ for(let j=0;j<3;j++)block(x,.522,z-.25+j*.25,w-.075,.075,.22,['#b18b5f','#9d7a52','#ac865b'][j]);
+ const rear=z-facing*.31;
+ block(x,.57,rear,w-.07,.49,.12,'#66574d');
+ for(let j=0;j<3;j++)block(x,.61+j*.14,rear+facing*.035,w-.09,.105,.08,'#a68a63');
+ for(let side of [-1,1])block(x+side*(w*.5-.11),.57,rear,.11,.54,.14,'#7f796b')
+}
+function powerConcoursePlant(f){
+ const {x,z,w,d}=f;
+ // A low solid container, soil inset and original angular evergreen foliage.
+ block(x,.02,z,w,.58,d,'#384e54');
+ block(x,.58,z,w,.09,d,'#827463');
+ tile(x,.676,z,w-.19,d-.19,'#342d31');
+ for(let n=0;n<5;n++){
+  const angle=n*tau/5,a=x+.14*cos(angle),b=z+.14*sin(angle),h=.61+(n%3)*.22;
+  pillar(a,.69,b,.021,h,'#447552',6);
+  for(let j=0;j<4;j++){
+   const t=angle+j*1.62,u=.24+(.07*((n+j)%3)),y=.78+h*(.22+j*.17),
+    dx=cos(t),dz=sin(t),lx=-dz*.12,lz=dx*.12;
+   quad([a+lx,y,b+lz],[a+dx*u*.73+lx,y+.16,b+dz*u*.73+lz],[a+dx*u,y+.25,b+dz*u],[a+dx*u*.55-lx,y+.10,b+dz*u*.55-lz],
+    ['#356d4f','#477e5d','#61946a','#2e6147'][(n+j)%4])
+  }
+ }
+}
+function powerInfoKiosk(f){
+ // Stable freestanding original rail timetable tower, inside a side seating bay.
+ powerLocalFrame(f.x,f.z,f.facing*pi/2,()=>{
+  block(0,.04,0,2.10,.18,1.46,'#8b7e62');block(0,.21,0,1.48,.18,1.02,'#5b625d');
+  powerSolidPanel(0,1.49,.35,1.94,2.45,.19,.64,'#c8bba0','#88795d');
+  powerSolidPanel(0,1.85,.42,1.74,1.43,.095,.06,'#243a46','#8d8063');
+  rect(0,2.38,.43,1.59,.057,ice);
+  label(0,2.21,.435,'STATION GUIDE',cream,.16,1.47,'900');
+  label(0,1.91,.435,'NORTH · COMMUNITY',ice,.10,1.48,'800');
+  label(0,1.69,.435,'WEST 01–04',cream,.10,1.45,'800');
+  label(0,1.48,.435,'EAST 05–08',cream,.10,1.45,'800');
+  label(0,1.26,.435,'SOUTH · LOUNGE',ice,.10,1.45,'800');
+  for(let s of [-1,1])rect(s*.67,.61,.43,.13,.12,'#a48b61');
+ })
+}
 function powerHall(){
- powerRoomShell(22.15,10.2,'#3c4057',ice);
- // The entire rear wall reads as one elongated extension assembly.
- block(0,.06,-4.7,21.22,3.78,1.26,'#aeaab1');
- block(0,3.83,-4.75,21.36,.21,1.42,'#e4d9b4');
- block(0,4.04,-4.75,21.36,.12,1.35,navy);
- rect(0,4.075,-4.06,21.24,.045,ice);
- for(let s of [-1,1]){
-  block(s*10.53,.08,-4.72,.48,3.95,1.58,'#77798c');
-  for(let j=0;j<5;j++)rect(s*10.53,.4+j*.61,-3.915,.27,.11,navy);
- }
+ powerJunctionShell();
  const entries=powerEntries();
- powerSocketXs.forEach((x,i)=>powerSocket(x,i,entries[i]));
- // Big cable junction behind the strip, with chunky original plugs and long insulated route.
- powerTube([[-11.5,2.23,-4.73],[-10.95,2.23,-4.70],[-10.56,2.48,-4.68],[-10.22,2.91,-4.69],[-10.14,3.63,-4.66],[-9.76,4.25,-4.67],[-9.13,4.53,-4.66],[-7.9,4.53,-4.65],[-5.7,4.53,-4.64],[-3.6,4.53,-4.63],[0,4.53,-4.62],[4.2,4.53,-4.61],[8.8,4.53,-4.6]],.35,'#202a41',14);
- for(let x=-8.9;x<9.3;x+=2.4){
-  block(x,4.15,-4.73,.36,.74,.63,'#c5a273');
-  rect(x,4.30,-4.389,.25,.48,navy);
-  rect(x,4.48,-4.374,.25,.07,cream);
- }
- block(0,4.29,-4.55,7.15,.76,.46,navy);
- rect(0,4.34,-4.299,6.96,.055,ice);
- label(0,4.72,-4.282,'POWER JUNCTION',ice,.43,6.58,'900');
- for(let s of [-1,1])rect(s*3.21,4.56,-4.278,.19,.22,cream);
- light(0,4.60,-4.26,1.45,ice,.23);
- // Low-gloss inset cable run passes along both edges. No trips or new nav obstacles.
- for(let s of [-1,1]){
-  tile(0,.015,s*2.0,20.9,.45,navy);
-  tile(0,.021,s*2.0,20.8,.05,s<0?cream:ice);
-  for(let j=-10;j<10;j++)tile(j+.25,.024,s*2.0,.23,.23,'#5e6276');
+ for(const a of powerSocketAnchors)powerGrandPortal(a,powerSocketAnchors.indexOf(a),entries[powerSocketAnchors.indexOf(a)]);
+ // Two giant bus conduits visibly tie all sockets together high above the outlet faces.
+ for(let side of [-1,1]){
+  powerTube([[side*10.88,5.86,-18.6],[side*10.88,7.28,-17.0],[side*10.88,7.28,-9],[side*10.88,7.28,0],[side*10.88,7.28,9],[side*10.88,7.28,17.1]],.35,'#424a4a',12);
+  powerTube([[side*10.41,7.65,-17],[side*10.41,7.65,-8],[side*10.41,7.65,0],[side*10.41,7.65,8],[side*10.41,7.65,17]],.14,'#ad8d58',10);
+  for(const a of powerSocketAnchors.filter(a=>a.side===side)){
+   block(side*10.51,6.83,a.z,.48,.64,.52,'#ae9974')
+  }
  }
  powerLiveLanes();
- powerHazard(0,-3.23,20.7);
- for(let j=0;j<3;j++)powerPortal(-6.4+j*6.4,3.5,j);
- const utility=[[-9.2,1.0,'COMMUNITY',sky],[9.2,1.0,'SOCKET BANK',cream]];
- for(let [x,z,name,col] of utility){
-  tile(x,.024,z,1.50,1.03,navy);tile(x,.027,z+.4,1.36,.08,col);
-  rect(x,.27,z-.54,1.40,.35,navy);
-  label(x,.49,z-.53,name,col,.109,1.31,'900');
+ for(let a of [powerUtilityAnchors.community,powerUtilityAnchors.bank,...Object.values(powerVenueAnchors)]){
+  const names=a===powerUtilityAnchors.community?['COMMUNITY',sky]:a===powerUtilityAnchors.bank?['SOCKET BANK',cream]:[powerRoomNames[Number(Object.keys(powerVenueAnchors).find(k=>powerVenueAnchors[k]===a))-8].toUpperCase(),powerRoomTones[Number(Object.keys(powerVenueAnchors).find(k=>powerVenueAnchors[k]===a))-8]];
+  powerEndAccess(a,...names)
  }
- // Light spill and industrial ceiling rails above player head.
- for(let x=-9;x<=9;x+=3){
-  block(x,5.35,-2.3,.14,.45,.19,brass);
-  block(x,5.25,-2.3,1.65,.12,.29,navy);
-  block(x,5.16,-2.3,1.42,.09,.18,cream);
-  light(x,5.12,-2.20,1.48,cream,.09);
+ // Suspended readable concourse title, central navigation entirely underneath.
+ powerSolidPanel(0,5.95,-13.9,8.1,.96,.14,.32,'#2b383d','#aa9876');
+ rect(0,5.55,-13.89,7.75,.06,'#b3c8b9');
+ label(0,6.08,-13.884,'POWER JUNCTION',cream,.42,7.7,'900');
+ label(0,5.72,-13.881,'WEST 01–04  ·  EAST 05–08',ice,.18,7.5,'750');
+ for(const f of powerFurniture){
+  if(f.kind==='plant')powerConcoursePlant(f);
+  else if(f.kind==='kiosk')powerInfoKiosk(f);
+  else powerLocalFrame(f.x,f.z,f.facing*pi/2,()=>powerConcourseBench({x:0,z:0,w:f.d,d:f.w,facing:1}))
  }
 }
 function powerReturnPad(){
@@ -373,6 +620,7 @@ function powerLoungeGeometry(){
  }
  tile(0,.019,.5,4.9,5.8,'#512b45');
  for(let z=-2.2;z<3.4;z+=.65)tile(0,.023,z,4.75,.055,'#8f7274');
+ if(typeof arcadeLoungeGeometry==='function')arcadeLoungeGeometry();
  powerReturnPad();
 }
 function powerCinemaGeometry(){
@@ -487,18 +735,16 @@ function powerCuratedProfile(entry){
 }
 function powerCuratedColor(entry){return powerCuratedProfile(entry)?.colour||null}
 function powerCuratedNameplate(x,z,theme,actualName){
- // Exact franchise is printed above a compact local-title placard; full exact title
- // remains in the linked point/active badge. No stylized franchise logo.
+ // Actual metadata nameplate mounted over the physical threshold.
  const title=String(theme.title||actualName),name=String(theme.name),col=theme.colour;
- rect(x,3.255,z+.085,2.12,.51,navy);
- rect(x,3.268,z+.091,2.04,.037,col);
- rect(x,3.722,z+.091,2.04,.035,col);
- label(x,3.615,z+.100,name.length>18?name.slice(0,17)+'…':name,col,.228,2.03,'900');
- label(x,3.392,z+.100,title.length>22?title.slice(0,21)+'…':title,cream,.168,2.03,'800');
+ powerSolidPanel(x,4.14,z+.045,2.73,.52,.07,.21,'#34262a','#8f7550');
+ rect(x,3.918,z+.051,2.57,.035,col);
+ label(x,4.245,z+.060,name.length>18?name.slice(0,17)+'…':name,'#ff7868',.228,2.50,'900');
+ label(x,4.025,z+.060,title.length>25?title.slice(0,24)+'…':title,'#ffe1b5',.168,2.49,'800');
 }
 function powerCuratedPlatform(x,t){
  // Flat decals only, within exact original socket point floor; no new collision.
- const z=-2.65,c=t.colour,k=t.motif;
+ const z=1.10,c=t.colour,k=t.motif;
  tile(x,.031,z,2.06,.82,'#20283d');
  tile(x,.034,z-.36,1.96,.07,c);
  tile(x,.034,z+.36,1.96,.07,c);

@@ -120,6 +120,7 @@ function refresh(){
  if(typeof area!=='undefined'&&area===4)layout()
  // Power junction is rebuilt only when cabinet IDs/titles actually change, never recursively.
  if(typeof area!=='undefined'&&area===8&&before!==powerVisualSignature()&&typeof refreshPowerVisuals==='function')refreshPowerVisuals()
+ if(typeof area!=='undefined'&&area===9&&typeof gtaLoungeReconcile==='function')gtaLoungeReconcile()
 }
 function cabinetState(p){
  if(p.readable===false)return 'Access missing · relink document'
@@ -226,7 +227,7 @@ function game(id,name){
   const log=add('details','');add('summary','Recent handoff requests · '+Math.min(12,p.history.length),log)
   add('p','Only Android launch requests and failures, not proof of emulator execution or play time.',log)
   for(let h of p.history.slice(0,12)){if(!h||!['sent','chooser','failed'].includes(h.state))continue
-   const when=Number.isFinite(h.at)?new Date(h.at).toLocaleString():'Time unavailable';add('p',when+' · '+cabinetSafeString(h.message,h.state,240),log)
+   const when=Number.isFinite(h.at)?(typeof StationUKClock!=='undefined'?StationUKClock.formatDateTime(h.at):new Date(h.at).toLocaleString()):'Time unavailable';add('p',when+' · '+cabinetSafeString(h.message,h.state,240),log)
   }
  }
 

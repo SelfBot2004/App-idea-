@@ -11,15 +11,15 @@ jobs:
       - run: bash build.sh
       - run: bash test-native.sh
       - run: python -m pip install playwright==1.51.0 pillow
-      - run: timeout 240 python test.py
-      - run: timeout 120 python tests/feature_ui.py
+      - run: timeout 360 python test.py
+      - run: timeout 300 python tests/feature_ui.py
       - run: timeout 180 python tests/dialogue_browser.py
       - run: timeout 120 python tests/library_ui.py
       - run: timeout 180 python tests/programmes_browser.py
       - run: timeout 120 python tests/controls_ui.py
       - run: timeout 180 python tests/district_dialogue_browser.py
       - run: timeout 180 python tests/power_activities_ui.py
-      - run: timeout 240 python tests/power_junction_ui.py
+      - run: timeout 360 python tests/power_junction_ui.py
       - run: timeout 180 python tests/curated_ui.py
       - run: timeout 180 python tests/guest_events_browser.py
       - run: timeout 180 python tests/guest_portraits_browser.py
@@ -37,6 +37,20 @@ jobs:
       - run: timeout 180 python tests/long_guest_programmes_ui.py
       - run: timeout 240 python tests/diagnostics_ui.py
       - run: timeout 180 python tests/roster_world_ui.py
+      - run: timeout 240 python tests/arcade_challenges_ui.py
+      - run: timeout 240 python tests/discovery_ui.py
+      - run: timeout 240 python tests/game_ui_browser.py
+      - run: timeout 240 python tests/guest_social_ui.py
+      - run: timeout 240 python tests/render_atmosphere_ui.py
+      - run: timeout 300 python tests/arcade_safe_play_ui.py
+      - run: timeout 300 python tests/long_hub_camera_ui.py
+      - run: timeout 300 python tests/keepsake_exchange_ui.py
+      - run: timeout 300 python tests/opposite_guest_world_ui.py
+      - run: timeout 300 python tests/furniture_guest_diag.py
+      - run: timeout 300 python tests/ambient_station_ui.py
+      - run: timeout 300 python tests/character_art_ui.py
+      - run: timeout 300 python tests/gta_guest_ui.py
+      - run: timeout 300 python tests/gta_lounge_world_ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

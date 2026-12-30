@@ -1,0 +1,52 @@
+.arcade-shell{display:grid;gap:9px;max-width:100%;overflow-wrap:anywhere}
+.arcade-shell h3,.arcade-shell p{margin:3px 0}
+.arcade-season{color:#a6dfd9;letter-spacing:.05em}
+.arcade-card{padding:10px;border:1px solid #58747c;border-radius:12px;background:#172239}
+.arcade-card h3{color:#c3f6e9}
+.arcade-live{color:#ffe2a0;font-size:clamp(1.08rem,3.3vw,1.5rem)}
+.arcade-score{font-variant-numeric:tabular-nums;color:#a9e8db}
+.arcade-status{min-height:1.5em;padding:6px 9px;border-left:3px solid #86dcc4;color:#fff4d3}
+.arcade-meter{height:7px;border:1px solid #53778a;background:#101726;border-radius:6px;overflow:hidden}
+.arcade-meter>div{height:100%;width:0;background:#7bdfca}
+.arcade-gates,.arcade-directions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.arcade-shell button{min-height:44px;max-width:100%;white-space:normal;margin:0}
+.arcade-gates button{min-height:57px;background:#29384d;border:1px solid #7e92a7;color:#f5f8ff;font-weight:800}
+.arcade-gates button.lit{background:#b7f9d5;border:2px solid white;color:#101623;box-shadow:0 0 9px #88ffc480}
+.arcade-gates button.locked{background:#34384b}
+.arcade-gates button.lit.pad-focus,.arcade-gates button.lit:focus-visible{outline:3px solid #f6dc93;outline-offset:2px}
+.arcade-circuit{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:min(100%,250px);margin:auto}
+.arcade-cell{aspect-ratio:1;display:grid;place-items:center;border:1px solid #627488;border-radius:7px;background:#243149;color:#bfd3e2;font-size:clamp(.76rem,3vw,1.05rem);font-weight:800}
+.arcade-cell.blocked{background:#3f4554;color:#e6b2b0;border-color:#887679}
+.arcade-cell.checkpoint{border-color:#e4bb85;color:#ffe9bd}
+.arcade-cell.next{background:#f1d392;border-color:white;color:#1c2338}
+.arcade-cell.reached{background:#37665d;color:#c8f7dc}
+.arcade-cell.exit{border:2px solid #a8e9bc;color:#d5ffe2;font-size:.72rem}
+.arcade-cell.player{background:#a7f0e5;border:2px solid #fff;color:#1b2536}
+.arcade-cell.ghost{background:#927fc4;border:2px dashed #fff;color:#fff}
+@media(max-height:380px) and (orientation:landscape){.arcade-circuit{width:min(100%,205px)}.arcade-gates button{min-height:47px}.arcade-shell{gap:6px}}
+
+.arcade-shell[data-arcade-quarter="1"]{--arcade-accent:#b6e3ff}
+.arcade-shell[data-arcade-quarter="2"]{--arcade-accent:#b5f2bb}
+.arcade-shell[data-arcade-quarter="3"]{--arcade-accent:#ffe2a1}
+.arcade-shell[data-arcade-quarter="4"]{--arcade-accent:#ffbd91}
+.arcade-shell .arcade-season,.arcade-shell .arcade-card h3{color:var(--arcade-accent,#a6dfd9)}
+.arcade-shell .arcade-meter>div{background:var(--arcade-accent,#7bdfca)}
+
+/* Keep timed play in one safe, non-scrolling view. The Close button outside
+   the section remains available; navigation/instructions return after play. */
+dialog section:has(.arcade-shell[data-running])>:not(.arcade-shell){display:none}
+.arcade-shell[data-running]{gap:5px;clear:both;margin:0;grid-template-columns:minmax(0,1fr)}
+.arcade-shell[data-running]>:not(.arcade-live,.arcade-score,.arcade-meter,.arcade-gates,.arcade-circuit,.arcade-directions,.arcade-status){display:none}
+.arcade-shell[data-running] .arcade-live,.arcade-shell[data-running] .arcade-score{margin:0;font-size:1rem;line-height:1.25}
+.arcade-shell[data-running] .arcade-status{margin:0;min-height:0;font-size:.85rem;line-height:1.22;padding:4px 7px}
+.arcade-shell[data-running] .arcade-circuit{width:min(100%,220px);gap:3px}
+@media(orientation:landscape){
+ dialog:has(.arcade-shell[data-running]) #close{position:absolute;top:6px;right:8px;margin:0;min-width:44px;min-height:44px}
+ .arcade-shell[data-running]{clear:none;padding-top:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .arcade-shell[data-running] .arcade-live{grid-column:1;padding-right:0}
+ .arcade-shell[data-running] .arcade-score{grid-column:2;padding-right:49px;text-align:right;align-self:center}
+ .arcade-shell[data-running] .arcade-meter,.arcade-shell[data-running] .arcade-gates,.arcade-shell[data-running] .arcade-status{grid-column:1/-1}
+ .arcade-shell[data-running=courier] .arcade-circuit{grid-column:1;grid-row:3;width:min(100%,clamp(125px,calc(var(--visual-height) - var(--safe-top) - var(--safe-bottom) - 137px),220px));align-self:center}
+ .arcade-shell[data-running=courier] .arcade-directions{grid-column:2;grid-row:3;align-self:center}
+ .arcade-shell[data-running] .arcade-directions button{min-height:48px}
+}

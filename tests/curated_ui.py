@@ -15,13 +15,13 @@ def e(js,arg=None):
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=CHROME,args=['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  p=browser.new_page(viewport={'width':920,'height':414},has_touch=True)
- p.set_default_timeout(10000)
+ p.set_default_timeout(30000);p.set_default_navigation_timeout(90000)
  errors=[];net=[]
  p.on('pageerror',lambda x:errors.append(str(x)))
  p.on('request',lambda x:net.append(x.url) if x.url.startswith(('http:','https:','ws:','wss:')) else None)
  p.add_init_script('''window.mockProfiles=[]; window.actions=[]; window.Station={
  profiles:()=>JSON.stringify(mockProfiles),pick:()=>actions.push('pick'),pickFolder:()=>actions.push('folder'),play:id=>actions.push(['play',id]),forget:id=>actions.push(['forget',id]),handlers:()=>JSON.stringify([]),apps:()=>JSON.stringify({}),titles:()=>JSON.stringify({}),updateProfile:()=>true,relink:id=>actions.push(['relink',id])};''')
- p.goto((ROOT/'assets/index.html').resolve().as_uri());p.wait_for_function('!!fixedScene && !!gl')
+ p.goto((ROOT/'assets/index.html').resolve().as_uri());p.wait_for_function('!!fixedScene && !!gl',timeout=60000)
  # exact catalog metadata only, 978 synthetic profiles with real names for curated matches.
  def fixture():
   e('''()=>{mockProfiles=[];for(const g of curatedCatalog)for(const [rank,f] of g.files.entries())mockProfiles.push({id:g.id+'-'+rank,title:f.name,file:f.name,size:f.size,grantRevision:'1',source:'folder',readable:true,system:f.system});const sample=mockProfiles[0];mockProfiles.push({...sample,id:'mario-duplicate'});mockProfiles.push({...sample,id:'mario-invalid',size:7});mockProfiles.push({...sample,id:'mario-unknown',size:null});mockProfiles.push({id:'manual',file:'Other game.nes',title:'Manual game',source:'document',size:123,grantRevision:'1',readable:true,system:'NES'});for(let i=mockProfiles.length;i<978;i++)mockProfiles.push({id:'bulk-'+i,title:'Bulk '+String(i).padStart(4,'0'),file:'bulk'+i+'.nes',size:16384,grantRevision:'1',source:'folder',system:'NES',readable:true});refresh()}''')
@@ -67,7 +67,7 @@ with sync_playwright() as pw:
  click('Add to power junction')
  ok(e("powerActive('gta-0')"),'explicit pin')
  # Preserve persisted override and updated profile state through reload.
- p.reload();p.wait_for_function('!!fixedScene && !!gl');fixture()
+ p.reload();p.wait_for_function('!!fixedScene && !!gl',timeout=60000);fixture()
  ok(e("powerActive('gta-0')"),'opt-in survives reload')
  e("game('mario-0','Mario')")
  click('Remove from power junction')

@@ -58,7 +58,7 @@ with sync_playwright() as pw:
  target=p.evaluate("""()=>{for(let h of hits.filter(q=>q[4].romId)){
   for(let i of [.25,.5,.75])for(let j of [.25,.5,.75]){
    const u=h[0]+(h[2]-h[0])*i,v=h[1]+(h[3]-h[1])*j;
-   let top=hits.findLast(q=>u>=q[0]&&u<=q[2]&&v>=q[1]&&v<=q[3]);
+   let top=hitPick(u,v);
    if(top?.[4]===h[4]&&document.elementFromPoint(u/ratio,v/ratio)===glass)return {x:u/ratio,y:v/ratio,id:h[4].romId};
   }
  }return null}""")

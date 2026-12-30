@@ -520,5 +520,6 @@ function residentLine(i,n,context={}){
  if(c>=4&&c%8===4&&Number(context.metDays)>=3)return residentFamiliar[i]
  const verse=residentVenueLines[i]?.[context.venue]
  if(c>=6&&c%11===6&&verse)return verse
- return bank[(c-2)%bank.length]
+ const reusable=typeof StationChatter!=='undefined'?StationChatter.pick(i,c,context):null
+ return reusable||bank[(c-2)%bank.length]
 }

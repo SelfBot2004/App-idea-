@@ -12,10 +12,11 @@ with sync_playwright() as p:
  page.add_init_script('''window.mockProfiles=[];window.actions=[];window.Station={profiles:()=>JSON.stringify(mockProfiles),titles:()=>JSON.stringify({}),apps:()=>JSON.stringify({}),handlers:()=>JSON.stringify([]),pick:()=>actions.push("pick"),play:id=>actions.push(id),updateProfile:()=>true,forget:id=>actions.push(id)}''')
  page.goto(Path('assets/index.html').resolve().as_uri());page.wait_for_function('!!fixedScene && !!gl')
  stats=page.evaluate('''()=>{const a=guestScenes.flatMap(s=>s.lines.concat(...s.choices.map(c=>c[1]))),k=guestScenes.map(s=>s.id);return {scenes:k.length,base:guestScenes.reduce((n,s)=>n+s.lines.length,0),lines:a.length,uniqueIds:k.length===new Set(k).size,branches:guestScenes.filter(s=>s.choices.length).length,primary:guestScenes.filter(s=>s.groups.length===1&&curatedCatalog.find(g=>g.id===s.groups[0]).primary).length,crossover:guestScenes.filter(s=>s.groups.length>1).length,valid:guestScenes.every(s=>s.groups.every(g=>guestGroups.includes(g))&&s.lines.length>=12&&s.choices.every(q=>q[1].length>=3)&&s.lines.concat(...s.choices.map(c=>c[1])).every(l=>l.length===2&&l.every(x=>typeof x==="string"&&x.trim())&&(!guestSpeakerGroup[l[0]]||s.groups.includes(guestSpeakerGroup[l[0]]))))}}''')
- assert stats=={'scenes':46,'base':914,'lines':1200,'uniqueIds':True,'branches':37,'primary':33,'crossover':9,'valid':True},stats
+ assert stats=={'scenes':48,'base':938,'lines':1236,'uniqueIds':True,'branches':39,'primary':33,'crossover':9,'valid':True},stats
  # Stable IDs and exact text for all 34 prior scenes; additions cannot rewrite user recordings.
  assert hashlib.sha256(page.evaluate("JSON.stringify(guestScenes.slice(0,34))").encode()).hexdigest()=='0e141358907997db862deb56c9056ae12d6eb88c23f308653c740c6e1cb862da'
  assert hashlib.sha256(page.evaluate("JSON.stringify(guestScenes.slice(0,42))").encode()).hexdigest()=='df0c68694916fb36bd2fb8ba37b1d93f5de6ef4ae0b489d41d71ae1a0a4e4b38'
+ assert hashlib.sha256(page.evaluate("JSON.stringify(guestScenes.slice(0,46))").encode()).hexdigest()=='be4cab4c3d8abc1a13e1604af3933e5109d8ba213c45d4b68b8f83d6e3ee40ae'
  print(stats)
  # No local active profiles = no fictional guests, including stale direct dispatch.
  page.evaluate("guestMeetingsMenu()")
@@ -152,7 +153,7 @@ with sync_playwright() as p:
  page.evaluate("guestStartStory('mario-waiting','auto')");page.tap('#close');page.clock.fast_forward(30000);assert not page.locator('dialog').is_visible();assert page.evaluate('guestStoryCaption()===null')
  # Optional titles exact alternate identity, activation via actual selection function; wrong sizes never valid even active.
  page.evaluate('''()=>{let a=profileFor("gta-0"),b=profileFor("wrongsize"),c=profileFor("unknownsize");setPowerPreference(a.id,powerIdentity(a),true);setPowerPreference(b.id,powerIdentity(b),true);setPowerPreference(c.id,powerIdentity(c),true)}''')
- assert page.evaluate("guestAvailableScenes('gta-0').map(s=>s.id)")==['gta-huang']
+ assert page.evaluate("guestAvailableScenes('gta-0').map(s=>s.id)")==['gta-huang','gta-huang-window']
  assert page.evaluate("guestAvailableScenes('wrongsize').length===0&&guestAvailableScenes('unknownsize').length===0")
  page.evaluate("guestStartStory('gta-vic','manual','gta-0')")
  assert page.locator('#guest-caption').count()==0

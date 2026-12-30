@@ -12,9 +12,9 @@ const NightLife=(()=>{
  const work=[3,3,3,2,2,5,1,0,5,1,4,0,9,10,11,8]
  // Actual power-junction entrances coordinated with district layout. Four
  // district offsets are separated by 20 s, longer than the 12 s transit.
- const doors={9:[-6.4,3.5],10:[0,3.5],11:[6.4,3.5]}
- const idleX=[-5.5,-1.8,1.8,5.5]
- const districtIdle=i=>i>=12&&i<16?{x:idleX[i-12],z:-.9,walk:false,angle:0}:null
+ const doors={9:[-8.25,16.15],10:[8.25,16.15],11:[4.8,-16.3]}
+ const idleX=[-3.4,-2.8,2.8,3.4],idleZ=[-9,-5,5,9]
+ const districtIdle=i=>i>=12&&i<16?{x:idleX[i-12],z:idleZ[i-12],walk:false,angle:0}:null
  const plans=[
   {id:'circle',name:'Bad Company support circle',venue:3,period:480000,offset:0,duration:175000},
   {id:'cafe',name:'Midnight café table',venue:2,period:360000,offset:30000,duration:160000},
@@ -28,13 +28,35 @@ const NightLife=(()=>{
  const safe=(n,d=0,max=Number.MAX_SAFE_INTEGER)=>Number.isFinite(n)?Math.max(0,Math.min(max,Math.floor(n))):d
  const clock=n=>safe(n,0,8640000000000000)
  const bounded=(x,max=100)=>safe(x,0,max)
+ // Normal 12-minute local cycles are anchored in absolute epoch time. At each
+ // resident's own slot boundary the UK daypart can alter the next destination,
+ // not the actor's position mid-route. Cache slot-minute phases for the render loop.
+ const ukPhases=new Map(),quietRoom=[2,6,3,6,2,5,1,0,5,3,4,0,9,10,11,9]
+ function shiftPhase(at){
+  if(typeof StationUKClock==='undefined')return 'neutral'
+  const key=Math.floor(at/60000)
+  if(ukPhases.has(key))return ukPhases.get(key)
+  const result=StationUKClock.phase(at)
+  if(ukPhases.size>=64)ukPhases.delete(ukPhases.keys().next().value)
+  ukPhases.set(key,result);return result
+ }
+ function slotVenue(i,phaseIndex,at){
+  const seq=pattern[i],step=mod(phaseIndex,seq.length),base=seq[step],daypart=shiftPhase(at)
+  // A few rotating extra work slots in opening and peak hours; quieter
+  // destinations replace some normal work shifts at night, but everything
+  // remains open and no real-life schedule can lock the player out.
+  if(daypart==='morning'&&step===(i+1)%seq.length)return work[i]
+  if(daypart==='day'&&(step===i%seq.length||step===(i+3)%seq.length))return work[i]
+  if((daypart==='evening'||daypart==='night')&&base===work[i]&&(step+i)%(daypart==='night'?2:3)===0)return quietRoom[i]
+  return base
+ }
  function schedule(i,now,s=null){
   const p=pattern[i];if(!p)return null
-  const shifted=clock(now)+(i<12?(i*7913)%SLOT:4000+(i-12)*20000),phase=Math.floor(shifted/SLOT),into=mod(shifted,SLOT),from=p[mod(phase-1,p.length)],to=p[mod(phase,p.length)]
+  const shifted=clock(now)+(i<12?(i*7913)%SLOT:4000+(i-12)*20000),phase=Math.floor(shifted/SLOT),into=mod(shifted,SLOT),start=clock(now)-into,from=slotVenue(i,phase-1,start-SLOT),to=slotVenue(i,phase,start)
   const transit=from!==to&&into<TRANSIT
   const invite=s?.invite
   if(invite&&invite.i===i&&clock(now)>=invite.arrives&&clock(now)<invite.end&&s.lastSeen<invite.end)return {i,venue:6,from,to:6,transit:false,depart:invite.arrives,arrive:invite.arrives,next:invite.end,activity:'visiting Flat 07 by invitation'}
-  const activity=transit?(from===work[i]?'clocking off and commuting':'walking between venues'):to===work[i]?'on shift':to===6?'visiting Flat 07':to===2?'having a café break':to===3?'meeting neighbours':to===9?'relaxing after work':to===10?'watching the newsreel':to===11?'visiting the workshop':'off-duty social time'
+  const activity=transit?(from===work[i]?'clocking off and commuting':'walking between venues'):to===work[i]?(shiftPhase(start)==='night'?'covering the night shift':shiftPhase(start)==='morning'?'on opening shift':'on shift'):to===6?'visiting Flat 07':to===2?'having a café break':to===3?'meeting neighbours':to===9?'relaxing after work':to===10?'watching the newsreel':to===11?'visiting the workshop':'off-duty social time'
   return {i,venue:transit?(i<12?-1:8):to,from,to,transit,depart:clock(now)-into,arrive:clock(now)-into+TRANSIT,next:clock(now)-into+SLOT,activity}
  }
  function roster(area,now,s=null){return pattern.map((_,i)=>schedule(i,now,s)).filter(r=>r.venue===area)}
@@ -44,8 +66,8 @@ const NightLife=(()=>{
   let pts
   if(r.i>=12){
    const idle=districtIdle(r.i);const [ax,az]=r.from===8?[idle.x,idle.z]:doors[r.from], [bx,bz]=r.to===8?[idle.x,idle.z]:doors[r.to]
-   // Stay on the verified central aisle (z=.4), and approach the actual portals.
-   const route=[[ax,az],[ax,.4],[bx,.4],[bx,bz]];const lengths=[];let total=0
+   // Walk the clear longitudinal aisle (x=0) then peel into actual end portals or separated idle bays.
+   const route=[[ax,az],[0,az],[0,bz],[bx,bz]];const lengths=[];let total=0
    for(let k=1;k<route.length;k++){total+=Math.hypot(route[k][0]-route[k-1][0],route[k][1]-route[k-1][1]);lengths.push(total)}
    if(total<.001)return {x:ax,z:az,walk:false,angle:0}
    pts=[[0,ax,az]];for(let k=1;k<route.length;k++)if(lengths[k-1]>pts.at(-1)[0]*total+1e-6)pts.push([lengths[k-1]/total,...route[k]])
@@ -96,11 +118,11 @@ const NightLife=(()=>{
  }
  function context(s,i,now,venue){
   const r=s.residents[i];if(!r)return {}
-  return {level:relation(r.points),metDays:r.metDays,streak:r.streak,lastSeen:r.lastSeen,venue,attended:s.attended,relationship:r.points,missedMinutes:r.lastSeen?Math.floor(Math.max(0,Math.min(MAX_CATCHUP,clock(now)-r.lastSeen))/60000):0}
+  return {phase:shiftPhase(clock(now)),level:relation(r.points),metDays:r.metDays,streak:r.streak,lastSeen:r.lastSeen,venue,attended:s.attended,relationship:r.points,missedMinutes:r.lastSeen?Math.floor(Math.max(0,Math.min(MAX_CATCHUP,clock(now)-r.lastSeen))/60000):0}
  }
  function chat(s,i,now){
   const r=s.residents[i];if(!r)return null
-  const at=Math.max(clock(now),r.lastSeen),day=Math.floor(at/DAY),newDay=day>r.lastDay
+  const at=Math.max(clock(now),r.lastSeen),day=typeof StationUKClock!=='undefined'?StationUKClock.dayOrdinal(at):Math.floor(at/DAY),newDay=day>r.lastDay
   if(newDay){r.metDays=Math.min(365000,r.metDays+1);r.streak=r.lastDay===day-1?Math.min(365000,r.streak+1):1;r.lastDay=day;r.todayChats=0;r.points=Math.min(100,r.points+3)}
   if(r.todayChats<3){r.todayChats++;r.points=Math.min(100,r.points+1)}
   r.chats=Math.min(MAX_CHAT,r.chats+1);r.lastSeen=at;return r

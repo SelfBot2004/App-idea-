@@ -15,11 +15,23 @@ def check(value,label):
 def state(page):
  return page.evaluate("({area,player:{...player},points:points.map(p=>({name:p.name,x:p.x,z:p.z,romId:p.romId??null})),where:document.querySelector('#where').textContent,roms:[...getPowerRoms()],pageIndex,powerPage,visits:[...save.visits],coins:save.coins,quests:save.quests,dialog:document.querySelector('dialog').open,clear:clear(player.x,player.z)})")
 
+def settle_walk(page):
+ # Vast 1.1 concourse routes are exercised through the actual movement
+ # function, with bounded physics substeps and clearance asserted every
+ # step. Rendering stays real, but repeated API-triggered walks no longer
+ # use the clock speed of software WebGL as their test oracle.
+ result=page.evaluate('''()=>{let n=0;while((paths.length||target)&&!dlg.open&&n++<1800){
+  move(.2,0,0,false);if(!clear(player.x,player.z))return {clear:false,n};
+ }if(!dlg.open){camera(1);choose();render();paintMarkers()}
+ return {clear:clear(player.x,player.z),settled:!paths.length&&!target,n}}''')
+ check(result['clear'] and result['settled'],'bounded real movement substeps reach target: '+str(result))
+
 def touch(page,name,timeout=45000):
  check(page.evaluate("(name)=>points.filter(p=>p.name===name).length===1",name),"unique physical point "+name)
  check(page.evaluate("(name)=>{let p=points.find(p=>p.name===name);return clear(p.x,p.z)&&route(player,p).length>0}",name),"clear route "+name)
- # Same path function used by game tap action; actual animation runs in WebGL.
+ # Same physical path function used by game tap action.
  page.evaluate("(name)=>walkTo(points.find(p=>p.name===name))",name)
+ settle_walk(page)
  page.wait_for_function("!target && !paths.length",timeout=timeout)
  check(state(page)['clear'],"player remains clear after "+name)
 
@@ -27,6 +39,7 @@ def empty_socket(page):
  # Eight honest empty slots have identical labels, deliberate not a collision.
  check(page.evaluate("points.filter(p=>p.name==='Link game'&&!p.romId).length===8"),"eight unlinked placeholders, no fake game IDs")
  page.evaluate("walkTo(points.filter(p=>p.name==='Link game'&&!p.romId)[4])")
+ settle_walk(page)
  page.wait_for_function("!target && !paths.length")
  check(state(page)['clear'],"player clear at empty slot")
  page.locator('dialog[open]').wait_for()
@@ -92,7 +105,7 @@ def tap_visible_socket(page,rid):
     for(let i of [.25,.5,.75])for(let j of [.25,.5,.75]){
      const u=h[0]+(h[2]-h[0])*i,v=h[1]+(h[3]-h[1])*j;
      if(u<0||v<0||u>width||v>height)continue;
-     let top=hits.findLast(q=>u>=q[0]&&u<=q[2]&&v>=q[1]&&v<=q[3])
+     let top=hitPick(u,v)
      const x=u/ratio,y=v/ratio
      if(top&&top[4].romId===id&&document.elementFromPoint(x,y)===glass)return {x,y}
     }
@@ -105,6 +118,7 @@ def tap_visible_socket(page,rid):
   page.evaluate("""id=>{const q=points.find(p=>p.romId===id);const r=route(player,q);
    if(r.length){let prior=r.findLast(p=>dist(p,q)>2.1)||r[0];walkTo(prior,false)}
   }""",rid)
+  settle_walk(page)
   page.wait_for_function("!target && !paths.length")
   page.wait_for_timeout(300);point=find()
  check(point is not None,"physical socket visible hit "+rid)
@@ -170,6 +184,7 @@ def run():
   row=page.locator('.cabinet-library-row').filter(has=page.get_by_role('button',name='Cart 18',exact=True))
   check(row.count()==1,'unique last ROM library row')
   row.get_by_role('button',name='Locate socket',exact=True).tap()
+  settle_walk(page)
   page.wait_for_function("!target && !paths.length && document.querySelector('dialog').open && cabinetId==='rom18' && cabinetMode==='profile'")
   check(state(page)['area']==8 and state(page)['powerPage']==2,"Locate uses primary junction bank")
   check(page.evaluate("cabinetId")=='rom18',"Locate exact last ROM ID")

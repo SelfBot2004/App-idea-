@@ -33,7 +33,7 @@ def boot(browser,reduced='no-preference'):
  errors=[];net=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('request',lambda r:net.append(r.url) if r.url.startswith(('http:','https:','ws:','wss:')) else None)
- p.set_default_timeout(30000);p.add_init_script(FIXTURE)
+ p.set_default_timeout(65000);p.add_init_script(FIXTURE)
  p.goto((ROOT/'assets/index.html').as_uri());p.wait_for_function('!!gl&&!!db&&!!fixedScene&&hits.length>0')
  p.wait_for_function("guestWorldCache.size===3&&[...guestWorldCache.values()].every(q=>q.status!=='pending')")
  return p,errors,net
@@ -74,12 +74,18 @@ with sync_playwright() as pw:
  expected=[0,0,0,0,153,153,153,255,85,85,85,255,0,0,0,255]
  ok(p.evaluate("Array.from(guestWorldCache.get('mario-land').canvas.getContext('2d').getImageData(0,0,4,1).data)")==expected,'assigned synthetic pixels kept exact, including transparency')
  ok(p.evaluate("guestWorldCache.get('sonic1').canvas.width===32&&guestWorldCache.get('sonic1').canvas.height===40"),'non-square sprite aspect preserved')
- p.wait_for_function("guestDraws.some(q=>q.id==='mario-land')&&guestDraws.some(q=>q.id==='yellow')&&guestDraws.some(q=>q.id==='sonic1')")
+ # A wider hall need not fit every guest in the first camera view. Walk to
+ # each real socket in turn and prove the actual WebGL overlay draw.
+ for id in ['mario-land','sonic1','yellow']:
+  if not p.evaluate("id=>guestDraws.some(q=>q.id===id)",id):
+   p.evaluate("id=>{const a=guestWorldCache.get(id).anchor;for(const off of [1.73,2.4,1,3]){const q={x:a.approachX+a.fx*off-a.rx*1.45,z:a.approachZ+a.fz*off-a.rz*1.45};if(!clear(q.x,q.z))continue;walkTo(q,false);for(let i=0;i<500&&paths.length;i++)control(1/30);camera(1);render();paintMarkers();if(guestWorldVisible(t).some(q=>q.e.id===id))break}}",id)
+  p.wait_for_function("id=>guestDraws.some(q=>q.id===id)",arg=id)
  ok(all(len(q['args'])==4 and q['args'][2]>0 and q['args'][3]>0 for q in actual_guest_draws(p)),'actual projected bitmap draws have finite positive bounds')
- ok(p.evaluate("hits.every(h=>points.includes(h[4])||actors.includes(h[4]))"),'guest overlay never adds hit targets')
+ ok(p.evaluate("""()=>{const social=guestWorldSocialPoints();return hits.every(h=>points.includes(h[4])||actors.includes(h[4])||(h[4].guestSocial&&social.includes(h[4])&&guestSocialVisible.some(v=>v.e.id===h[4].guestIdentity.id)))}"""),'only actual visible assigned guests contribute new local social hits')
+ ok(p.evaluate("guestWorldSocialPoints().every(q=>!points.includes(q)&&!actors.includes(q)&&clear(q.x,q.z))"),'social approaches never mutate static points, actors or collision geometry')
  ok(p.evaluate("""()=>{const samples=[];for(const e of guestWorldCache.values())for(let t=0;t<120;t+=.25){
   const q=guestWorldPosition(e,t);if(!q||!clear(q.x,q.z))return false;
-  const socket=points.find(p=>p.romId===e.id);if(!socket||Math.abs(q.x-socket.x)>1||q.z<-1.5||q.z>0)return false;
+  const socket=points.find(p=>p.romId===e.id);if(!socket)return false;const a=e.anchor,dx=q.x-socket.x,dz=q.z-socket.z;const forward=dx*a.fx+dz*a.fz,side=dx*a.rx+dz*a.rz;if(Math.abs(side)>1.4||forward<.8||forward>2.7)return false;
  }return true}"""),'1440 sampled guest poses stay clear on exact assigned socket approach')
  ok(p.evaluate("""()=>{const e=guestWorldCache.get('yellow'),a=guestWorldPosition(e,0),b=guestWorldPosition(e,10);
  return Math.hypot(a.x-b.x,a.z-b.z)>.01}"""),'small original station pacing rather than invented character-animation frames')
@@ -115,17 +121,27 @@ with sync_playwright() as pw:
  p.evaluate('travel(9)');p.wait_for_function('guestWorldCache.size===0')
  ok(p.evaluate('area===9&&!guestWorldCache.size'),'leaving hall releases guest canvases')
  p.evaluate('travel(8)');ready(p,'mario-land')
- # Narrow Android viewport, move via actual walk into view of the exact socket.
+ # Narrow Android viewport: physically walk to a valid view around the
+ # actual inward-facing portal. Test neither invented x/z nor a frame-race
+ # against moving commuters, as several valid spots may be occluded.
  p.set_viewport_size({'width':360,'height':800})
- p.evaluate("""()=>{for(const [k,v] of Object.entries({top:60,right:22,bottom:36,left:18}))
+ safe=p.evaluate("""()=>{for(const [k,v] of Object.entries({top:60,right:22,bottom:36,left:18}))
   document.documentElement.style.setProperty('--native-safe-'+k,v+'px');updateViewport();
-  const q=points.find(p=>p.romId==='yellow');walkTo({x:q.x-.80,z:1.65},false)}""")
- p.wait_for_function('!target&&!paths.length')
- p.wait_for_function("guestWorldVisible(t).some(q=>q.e.id==='yellow'&&q.rect.screenX>=0&&q.rect.screenX+q.rect.w<=width+1)")
- safe=p.evaluate("""()=>{const q=guestWorldVisible(t).find(q=>q.e.id==='yellow').rect;
-  const top=document.querySelector('header').getBoundingClientRect().bottom*ratio;
-  const bottom=document.querySelector('footer').getBoundingClientRect().top*ratio;
-  return {ok:q.screenX>=0&&q.screenX+q.w<=width+1&&q.screenY>top&&q.screenY+q.h<bottom,rect:q,top,bottom}
+  const a=guestWorldCache.get('yellow').anchor,top=document.querySelector('header').getBoundingClientRect().bottom*ratio,
+   bottom=document.querySelector('footer').getBoundingClientRect().top*ratio;
+  const attempts=[];
+  for(const f of [1.4,.6,2.4,0,-.5,3.1])for(const r of [-1.4,1.4,-2.2,2.2,0,-.7,.7]){
+   const q={x:a.approachX+a.fx*f+a.rx*r,z:a.approachZ+a.fz*f+a.rz*r};
+   if(!clear(q.x,q.z)||!route(player,q).length)continue;
+   walkTo(q,false);let steps=0;while(paths.length&&steps++<900){move(.2,0,0,false);if(!clear(player.x,player.z))throw Error('route collision')}
+   if(paths.length)continue;
+   camera(1);render();paintMarkers();
+   const row=guestWorldVisible(t).find(q=>q.e.id==='yellow'),rect=row?.rect;
+   if(rect&&rect.screenX>=0&&rect.screenX+rect.w<=width+1&&rect.screenY>top&&rect.screenY+rect.h<bottom)
+    return {ok:true,rect,top,bottom,position:{...player},attempts:attempts.length+1};
+   attempts.push({f,r,position:{...player},rect:rect?{x:rect.screenX,y:rect.screenY,w:rect.w,h:rect.h}:null});
+  }
+  return {ok:false,top,bottom,attempts};
  }""")
  ok(safe['ok'],'portrait projected guest stays in world space between HUD safe regions: '+str(safe))
  p.screenshot(path=str(PROOF/'synthetic-world-portrait.png'))
@@ -150,4 +166,4 @@ with sync_playwright() as pw:
  p,errors,net=boot(b,'reduce');ok(save_fixture(p,'yellow'),'explicit reduced-motion assignment');ready(p,'yellow')
  ok(p.evaluate("""()=>{const e=guestWorldCache.get('yellow');return powerJunctionReducedMotion&&JSON.stringify(guestWorldPosition(e,0))===JSON.stringify(guestWorldPosition(e,10))}"""),'reduced motion retains exact static guest without pacing')
  ok(not errors,str(errors));ok(not net,str(net));p.close();b.close()
-print('NIGHTSHIFT_GUEST_WORLD_PASS',checks,'checks: explicit current local sprite, 1440 clear poses, actual 2D projection over WebGL, bounds/no hits, identity/revocation/bank/async guards, reduced motion, no game pixels bundled')
+print('NIGHTSHIFT_GUEST_WORLD_PASS',checks,'checks: explicit current local sprite, 1440 clear poses, actual 2D projection over WebGL, bounds/exact social hits, no geometry mutation, identity/revocation/bank/async guards, reduced motion, no game pixels bundled')

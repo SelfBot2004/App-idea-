@@ -101,7 +101,7 @@ function guestAgendaCandidates(){
 }
 function guestAgendaStorage(){try{return window.localStorage}catch(e){return null}}
 function guestAgendaDuration(ms){const s=Math.ceil(Math.max(0,ms)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
-function guestAgendaClock(ms){const d=new Date(ms);return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function guestAgendaClock(ms){if(typeof StationUKClock!=='undefined')return StationUKClock.formatTime(ms,true)+' '+StationUKClock.zone(ms);const d=new Date(ms);return d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 function guestAgendaCurrentBoard(now=Date.now(),refreshRoster=true){
  if(refreshRoster&&typeof guestRefreshRoster==='function')guestRefreshRoster()
  return GuestAgenda.board(guestAgendaCandidates(),now,guestAgendaVenues())
@@ -214,7 +214,7 @@ function guestAgendaHistory(){
   add('p',r.state.total+' unique scheduled station slots attended. Only deliberate live joins count. Replays are always available and missing an event changes nothing.')
   if(!r.state.recent.length)add('p','No scheduled guest visits recorded yet.')
   for(const q of r.state.recent){
-   const card=guestAgendaCard();add('h3',q.title,card);add('small',(GuestAgenda.LANES.find(l=>l.id===q.lane)?.venueName||'Station')+' · '+new Date(q.at).toLocaleString(),card)
+   const card=guestAgendaCard();add('h3',q.title,card);add('small',(GuestAgenda.LANES.find(l=>l.id===q.lane)?.venueName||'Station')+' · '+(typeof StationUKClock!=='undefined'?StationUKClock.formatDateTime(q.at):new Date(q.at).toLocaleString()),card)
   }
  }else guestAgendaStatus(r.error)
  add('p','This is an offline station record, not emulator scores, gameplay or play time. The last '+GuestAgenda.MAX_RECENT+' attendance entries are retained.')
@@ -254,6 +254,7 @@ function guestAgendaLive(e){
    caption=add('p','',card);caption.id='guest-agenda-caption';caption.setAttribute('aria-live','polite')
    status=add('small','');status.id='guest-agenda-status'
    add('p','Following station wall-clock captions. The station does not observe real game activity, scores or official character audio.')
+   if(admitted.scene.groups.includes('gta'))add('p','Fictional PSP visit; text-only by default. Linked document metadata does not authenticate the ISO or any separately assigned local media.')
    btn('Replay from start',()=>{if(view.valid())guestAgendaReplay(e)})
    btn('Leave live meeting',()=>{if(view.valid())guestAgendaMenu()}).className='go'
   }

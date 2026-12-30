@@ -3,7 +3,7 @@
 // requests, file writes or fabricated ROM achievements; only explicit player choices.
 const NightGazette=(()=>{
  const DAY=86400000, TRAINING='station-service-training'
- const localDay=(now=Date.now())=>{let d=new Date(now);return Number.isFinite(+d)?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):'1970-01-01'}
+ const localDay=(now=Date.now())=>{if(typeof StationUKClock!=='undefined')return StationUKClock.dayKey(now);let d=new Date(now);return Number.isFinite(+d)?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):'1970-01-01'}
  function hash(text){let h=2166136261;for(const c of String(text)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
  const headlines=[
  ['Bolt’s spare parts drawer has been reorganised','The last ten screws have formed a union. The drawer remains open.'],
@@ -116,5 +116,6 @@ function collectionShelf(){
   btn('Display label',()=>{if(featured.some(([id])=>id===pick.value)){save.displayCabinet=pick.value;persist()}collectionShelf()}).className='go'
  }else btn('Link a game',library)
  if(typeof appendGuestGalleryShelf==='function')appendGuestGalleryShelf()
+ if(typeof appendDiscoveryShelf==='function')appendDiscoveryShelf()
  btn('Night book',journal)
 }

@@ -94,7 +94,7 @@ function passportStorage(){try{return window.localStorage}catch(e){return null}}
 function passportRead(){return ArcadePassport.read(passportStorage())}
 function passportButton(label,fn,root=body){const b=add('button',label,root);b.onclick=fn;return b}
 function passportCard(root=body){const e=add('div','',root);e.className='passport-card';return e}
-function passportDate(at){const d=new Date(at);try{return d.toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}catch(e){return d.toLocaleString()}}
+function passportDate(at){if(typeof StationUKClock!=='undefined')return StationUKClock.formatDateTime(at);const d=new Date(at);try{return d.toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}catch(e){return d.toLocaleString()}}
 function passportMetric(root,count,label){const box=add('div','',root);add('strong',String(count),box);add('small',label,box)}
 function passportStatus(message,root=body){const p=add('p',message,root);p.setAttribute('role','status');p.className='passport-status';return p}
 function passportSummary(state,rows){

@@ -11,6 +11,7 @@ function actor(u,v,i,walking){
   c.drawImage(portraits[i],Math.round(u)-20,Math.round(v)-40+bob,40,40)
   return
  }
+ if(typeof drawStationHumanThumbnail==='function'&&drawStationHumanThumbnail(u,v,i,walking))return
  box(u-10,v-2,21,4,'#10112ba0')
  for(let s of [-1,1])box(u+s*4-2,v-7,5,7+(walking?s*bob:0),ink)
  v+=bob
@@ -50,6 +51,7 @@ function btn(s,fn){let e=add('button',s);e.onclick=fn;return e}
 function panel(s){
  if(typeof cabinetResetMedia==='function')cabinetResetMedia();if(body.dataset)delete body.dataset.cabinetPanel;stop();halt();body.replaceChildren()
  add('small','NIGHTSHIFT  /  CENTRAL');add('h2',s)
+ if(typeof v10PanelChrome==='function')v10PanelChrome()
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }

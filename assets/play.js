@@ -3,6 +3,7 @@ let hits=[],stick=[0,0],keys=new Set(),prior=[],last=0,frameTime=0,buttonTime=0
 const PAD_DEADZONE=.18;let padOwner=null,padMoveArmed=true,padActionsArmed=true,padMenuArmed=true,wasModal=false,joystickPointer=null
 const nativePads=new Map()
 function visit(i){
+ if(area===12&&typeof discoveryWalkExit==='function'){discoveryWalkExit();return}
  if(i===8){if(area===8){back();return}if(area>8){travel(8);return}
   if(area>=0)travel(-1)
   let gate=points.find(p=>p.name==='Power Junction');if(gate)walkTo(gate);return}
@@ -24,10 +25,12 @@ function mapMenu(){
  panel('Arcade network')
  let m=add('div','');m.id='roomMap'
  places.forEach((p,i)=>{
+  if(p.secret&&!save.visits.includes(i))return
   let el=add('button',p.name,m);el.style.setProperty('--accent',p.col)
   add('span',i===area?'Inside':save.visits.includes(i)?'Visited':'Explore',el)
   el.onclick=()=>{panel(p.name);add('p',p.action)
-   btn('Walk there',()=>visit(i));btn('Express',()=>travel(i)).className='go'
+   if(p.secret)btn('Walk to workshop',()=>{if(typeof discoveryWalkToClub==='function')discoveryWalkToClub();else visit(11)}).className='go'
+   else{btn('Walk there',()=>visit(i));btn('Express',()=>travel(i)).className='go'}
    btn('Back to map',mapMenu)}
  })
  let home=add('button','Community station',m);home.onclick=()=>travel(-1,0)
@@ -40,7 +43,7 @@ function mapMenu(){
 function projectFloor(x,z){
  if(gl)return project(x,0,z)
  let k=height/17
- return [width/2+(x-view.x)*k,height*.54+z*k,k]
+ return [width/2+(x-view.x)*k,height*.54+(z-(area===8?view.z:0))*k,k]
 }
 function planFallback(){
  let p=pen
@@ -85,28 +88,54 @@ function chatter(){
  lines.forEach((l,i)=>pen.fillText(l,x-w*.5+font,y+font*(2.32+i*1.32)))
  hits.push([x-w/2,y,x+w/2,y+h,{i:a.i,action:()=>join(area===3?0:1),broadcast:true}])
 }
+// Door faces on opposing walls are projected quadrilaterals, not their
+// overlapping rectangle envelopes. Keep the legacy hit tuple for every other
+// marker and give actual nearer visible door planes priority.
+function hitContains(h,u,v){
+ if(u<h[0]||u>h[2]||v<h[1]||v>h[3])return false;
+ if(!h.poly)return true;
+ let sign=0;for(let j=0;j<4;j++){
+  const a=h.poly[j],b=h.poly[(j+1)%4],cross=(b[0]-a[0])*(v-a[1])-(b[1]-a[1])*(u-a[0]);
+  if(Math.abs(cross)<1e-5)continue;
+  if(sign&&Math.sign(cross)!==sign)return false;sign=Math.sign(cross)
+ }
+ return !!sign
+}
+function hitPick(u,v){
+ let found=null,face=null;
+ for(let j=hits.length-1;j>=0;j--){
+  const h=hits[j];if(!hitContains(h,u,v))continue;
+  if(h.poly){if(!face||h.depth<face.depth)face=h;continue}
+  found=h;break
+ }
+ return found||face;
+}
 function paintMarkers(){
  hits=[]
  
  const ordered=points.slice().sort((a,b)=>a.x-b.x)
  for(let p of ordered){
   const [u,v,k]=projectFloor(p.x,p.z)
-  let active=target===p||near===p,door=area<0&&p.z<0&&places.some(q=>q.name===p.name&&q.x===p.x)
-  if(u<-k*2.4||u>width+k*2.4||v>height*1.2)continue
-  if(area===8&&Number.isInteger(p.socketSlot)){
-   // Physical outlet faces are the hit targets, not a row of overlapping names.
-   // Each has its own projected 2.08m-wide panel and non-overlapping floor ring.
-   if(gl){
-    const corners=[project(p.x-1.04,.24,-3.60),project(p.x+1.04,.24,-3.60),project(p.x-1.04,3.54,-3.60),project(p.x+1.04,3.54,-3.60)]
-    hits.push([Math.min(...corners.map(q=>q[0])),Math.min(...corners.map(q=>q[1])),Math.max(...corners.map(q=>q[0])),Math.max(...corners.map(q=>q[1])),p])
-    hits.push([u-k*.48,v-k*.32,u+k*.48,v+k*.35,p])
-    if(active){let r=badge(u,v+k*.37,p.name,p.col,true);hits.push([...r,p])}
-   }else{
-    let text=active?p.name:'Port '+(powerPage*8+p.socketSlot+1)
-    let r=badge(u,v-.55*k,text,p.col,active);hits.push([...r,p],[u-k*.46,v-k*.3,u+k*.46,v+k*.3,p])
+  let active=target===p||(near===p&&(area<8||dist(player,p)<=p.reach)),door=area<0&&p.z<0&&places.some(q=>q.name===p.name&&q.x===p.x)
+  if(k<=0||u<-k*2.4||u>width+k*2.4||v>height*1.2)continue
+  if(area===8&&Array.isArray(p.doorFace)&&gl){
+   // The door facade itself is the hit target. Rear and side entrances use
+   // the actual four world-space corners authored in the concourse layout.
+   const corners=p.doorFace.map(q=>project(...q));
+   if(corners.every(c=>c[3]>.25)){
+    const hit=[Math.min(...corners.map(q=>q[0])),Math.min(...corners.map(q=>q[1])),Math.max(...corners.map(q=>q[0])),Math.max(...corners.map(q=>q[1])),p];
+    hit.poly=[corners[0],corners[1],corners[3],corners[2]];hit.depth=corners.reduce((n,c)=>n+c[3],0)/4;hits.push(hit)
    }
+   hits.push([u-k*.50,v-k*.36,u+k*.50,v+k*.40,p]);
+   if(active){let r=badge(u,v+k*.38,p.name,p.col,true);hits.push([...r,p])}
    continue
   }
+  if(area===8&&Number.isInteger(p.socketSlot)){
+   let text=active?p.name:'Port '+(powerPage*8+p.socketSlot+1);
+   let r=badge(u,v-.55*k,text,p.col,active);hits.push([...r,p],[u-k*.46,v-k*.3,u+k*.46,v+k*.3,p]);
+   continue
+  }
+  if(p.gtaVisitor&&typeof gtaLoungeBodyHit==='function')gtaLoungeBodyHit(p)
   if(door&&gl){
    let top=project(p.x,3.96,-4.27)[1]
    hits.push([u-k*3.14,top,u+k*3.14,v,p])
@@ -115,7 +144,7 @@ function paintMarkers(){
    let y=gl?project(p.x,p.sign,p.z)[1]:v-.65*k
    if(gl&&area>=0&&p.sign<2.25)y=v+k*.39
    if(area>=0&&area<7&&p===points[0])continue
-   if(area>=0&&area!==7&&area!==8&&p===points[1]&&gl){
+   if(area>=0&&area<7&&p===points[1]&&gl){
     const off=limit(width*.107,k*2.4,k*3.3)
     const tagX=u+(player.x>0?-off:off)
     if(Math.abs(player.x-p.x)<1.2&&dist(player,p)>1.1){
@@ -126,6 +155,7 @@ function paintMarkers(){
    if(gl&&area>=0&&dist(player,p)<.88&&!target&&p.name!=='Central')continue
    let text=p.name
    if(area===4&&p.sign>2.25)text=String(roms.findIndex(a=>a[1]===p.name)+1)
+   if(area>=8&&!active&&dist(player,p)>2.7){hits.push([u-k*.5,v-k*.4,u+k*.5,v+k*.5,p]);continue}
    if(!active&&Math.abs(p.x-player.x)>6.7&&!door)continue
    let r=badge(u,y,text,p.col,active)
    hits.push([...r,p]);hits.push([u-k*.5,v-k*.4,u+k*.5,v+k*.5,p])
@@ -137,13 +167,14 @@ function paintMarkers(){
   hits.push([u-.48*k,v-1.61*k,u+.48*k,v+.06*k,a])
   if((near===a||target===a)&&dist(a,player)>.65)badge(u,v-1.97*k,a.name,a.col,true)
  }
+ if(typeof guestWorldSocialMarkers==='function')guestWorldSocialMarkers()
  const [u,v,k]=projectFloor(player.x,player.z)
  pen.fillStyle=ice;pen.beginPath();pen.moveTo(u-5*ratio,v-1.98*k);pen.lineTo(u+5*ratio,v-1.98*k);pen.lineTo(u,v-1.98*k+6*ratio);pen.fill()
 }
 function choose(){
  near=null
  let distance=Infinity
- for(let p of [...points,...actors]){
+ for(let p of [...points,...actors,...(typeof guestWorldSocialPoints==='function'?guestWorldSocialPoints():[])]){
   let d=dist(player,p)
   if(d<=p.reach&&d<distance){near=p;distance=d}
  }
@@ -159,15 +190,14 @@ $('#enter').onclick=use
 glass.onpointerdown=e=>{
  if(dlg.open||joystickPointer!==null||(e.pointerType==="mouse"&&e.button!==0))return
  let u=e.clientX*ratio,v=e.clientY*ratio
- for(let j=hits.length-1;j>=0;j--){
-  let [l,b,r,f,p]=hits[j]
-  if(u>=l&&u<=r&&v>=b&&v<=f){
-   if(p.broadcast||(p.i!==undefined&&area<0)){halt();p.action()}
-   else walkTo(p)
-   return
-  }
+ const picked=hitPick(u,v);
+ if(picked){
+  const p=picked[4];
+  if(p.broadcast||(p.i!==undefined&&area<0)||(p.guestSocial&&dist(player,p)<=p.reach)){halt();p.action()}
+  else walkTo(p)
+  return
  }
- let [x,z]=gl?ground(u,v):[(u-width/2)*17/height+view.x,(v/height-.54)*17]
+ let [x,z]=gl?ground(u,v):[(u-width/2)*17/height+view.x,(v/height-.54)*17+(area===8?view.z:0)]
  walkTo({x:limit(x,bounds[0],bounds[1]),z:limit(z,bounds[2],bounds[3])},false)
 }
 const joystick=$('#stick')
@@ -324,13 +354,14 @@ function activateMenu(){
  active.click()
 }
 let navRepeat=0,navDirection=0
-function control(dt){
+function control(dt,worldDt=dt){
  syncModal()
  if(typeof diagnosticsCaptureControllerTick==='function'&&diagnosticsCaptureControllerTick()){prior=[];padMoveArmed=false;padActionsArmed=false;padMenuArmed=false;navRepeat=0;navDirection=0;return}
  const pad=readPad(),held=i=>!!pad?.buttons[i]
  const axis=radial(pad?.axes[0],pad?.axes[1])
  const moveHeld=Math.hypot(...axis)>0||held(12)||held(13)||held(14)||held(15)
  const anyHeld=!!pad?.buttons.some(Boolean)
+ if(joystickPointer===null&&pad&&(anyHeld||moveHeld)&&typeof v10HudInput==='function')v10HudInput('controller')
  if(!moveHeld&&joystickPointer===null)padMoveArmed=true
  if(!anyHeld)padActionsArmed=true
  const edge=i=>padActionsArmed&&held(i)&&!prior[i]
@@ -359,15 +390,16 @@ function control(dt){
  if(joystickPointer!==null){x=stick[0];z=stick[1]}
  else if(padMoveArmed){x+=held(15)-held(14)+axis[0];z+=held(13)-held(12)+axis[1]}
  const running=keys.has('shift')||(joystickPointer===null&&padMoveArmed&&held(2))
- move(dt,x,z,running)
+ move(worldDt,x,z,running)
 }
 function tick(ms){
  requestAnimationFrame(tick)
  if(document.hidden||ms-frameTime<15)return
- let dt=Math.min(.05,(ms-frameTime)/1000);frameTime=ms;t=ms/1000
- control(dt)
+ const elapsed=(ms-frameTime)/1000;let dt=Math.min(.05,elapsed);frameTime=ms;t=ms/1000
+ control(dt,elapsed>.75?dt:Math.min(.2,elapsed))
  if(dlg.open){if(typeof diagnosticsWorldBlocked==='function')diagnosticsWorldBlocked();if(stage)meeting();return}
  if(journey&&Date.now()-journey.start>=journey.duration)arrive()
+ if(typeof gtaLoungeFrame==='function')gtaLoungeFrame(ms)
  commute(Date.now()/1000);camera(1-Math.exp(-dt*8));choose()
  render();paintMarkers();chatter()
  if(typeof diagnosticsWorldFrame==='function')diagnosticsWorldFrame(ms)
@@ -379,13 +411,16 @@ function tick(ms){
   }
  }
  if(ms-buttonTime>115){
-  $('#clock').textContent=new Date().toTimeString().slice(0,5)
-  $('#enter').textContent=target?'Stop':(near.i!==undefined?'Talk · ':'')+near.name.slice(0,24)
+  if(typeof v10HudClock==='function')v10HudClock();else $('#clock').textContent=typeof StationUKClock!=='undefined'?StationUKClock.formatTime()+' '+StationUKClock.zone():new Date().toTimeString().slice(0,5)
+  if(typeof v10HudPrompt==='function')v10HudPrompt(near,target)
+  else $('#enter').textContent=target?'Stop':(near.i!==undefined||near.guestSocial?'Talk · ':'')+near.name.slice(0,24)
   buttonTime=ms
  }
 }
 refresh();layout();populate();camera(1);bake();choose()
-$('#enter').textContent=near?.name||'Games'
+if(typeof v10HudClock==='function')v10HudClock()
+if(typeof v10HudPrompt==='function')v10HudPrompt(near,target)
+else $('#enter').textContent=near?.name||'Games'
 $('#leave').hidden=false;$('#leave').textContent='Community'
 if(!save.visits.length)note('Tap a socket to enter · Link your ROM folder in Games')
 requestAnimationFrame(tick)

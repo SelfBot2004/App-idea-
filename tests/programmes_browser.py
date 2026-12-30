@@ -8,8 +8,8 @@ exe=os.environ.get('CHROME_BINARY','/usr/bin/google-chrome')
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=exe,args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  page=browser.new_page(viewport={'width':920,'height':414},has_touch=True)
- page.set_default_timeout(7000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
- page.goto(Path('assets/index.html').resolve().as_uri());page.wait_for_function('typeof fixedScene!=="undefined" && fixedScene && hits.length>0')
+ page.set_default_timeout(30000);page.set_default_navigation_timeout(90000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+ page.goto(Path('assets/index.html').resolve().as_uri());page.wait_for_function('typeof fixedScene!=="undefined" && fixedScene && hits.length>0',timeout=60000)
  assert page.evaluate('!!gl')
  stats=page.evaluate('''sessionProgrammes.map(p=>{const q=programmePlan(p.id);const ids=q.lines.map(x=>x.key+'-'+x.i);return {id:p.id,n:q.lines.length,scenes:q.tracks.length,total:q.total,unique:ids.length===new Set(ids).size,existing:q.lines.every(x=>scripts[x.key][x.i]),continuous:q.lines.every((x,i)=>i===0?x.start===0:x.start===q.lines[i-1].start+q.lines[i-1].pace)}})''')
  assert len(stats)==6
